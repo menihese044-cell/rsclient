@@ -2,7 +2,6 @@ package dev.rsclient;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.ParticlesMode;
 import net.minecraft.client.option.SimpleOption;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -11,7 +10,7 @@ import net.minecraft.entity.effect.StatusEffects;
 public final class Features {
     private static boolean nvApplied, dynActive, zoomActive, particlesApplied;
     private static int savedFps, savedFov, tickCount;
-    private static ParticlesMode savedParticles;
+    private static Enum<?> savedParticles;
 
     public static void tick(MinecraftClient mc) {
         RsConfig cfg = RsConfig.get();
@@ -76,14 +75,20 @@ public final class Features {
 
     /** Clean Particles = pakai opsi partikel bawaan (Decreased/Minimal), dibalikin kalau dimatiin. */
     private static void particles(MinecraftClient mc, RsConfig cfg) {
-        SimpleOption<ParticlesMode> po = mc.options.getParticles();
+        setParticles(mc.options.getParticles(), cfg);
+    }
+
+    // Generic biar nggak perlu nulis nama class enum-nya (nama itu beda-beda tiap versi).
+    @SuppressWarnings("unchecked")
+    private static <E extends Enum<E>> void setParticles(SimpleOption<E> po, RsConfig cfg) {
         if (cfg.on("cleanParticles")) {
-            ParticlesMode target = cfg.val("particleLevel") >= 1
-                    ? ParticlesMode.MINIMAL : ParticlesMode.DECREASED;
+            E[] all = po.getValue().getDeclaringClass().getEnumConstants();
+            int idx = Math.min(all.length - 1, cfg.val("particleLevel") >= 1 ? 2 : 1);
+            E target = all[idx]; // urutan enum: ALL(0), DECREASED(1), MINIMAL(2)
             if (!particlesApplied) { savedParticles = po.getValue(); particlesApplied = true; }
             if (po.getValue() != target) po.setValue(target);
         } else if (particlesApplied) {
-            po.setValue(savedParticles);
+            po.setValue((E) savedParticles);
             particlesApplied = false;
         }
     }
