@@ -40,7 +40,8 @@ public final class Modules {
             new Toggle("direction", "Direction HUD", "HUD", false),
             new Toggle("invhud", "Inventory HUD (27 slot)", "HUD", false),
             // Settings
-            new Toggle("dynamicFps", "Dynamic FPS", "Settings", true)
+            new Toggle("dynamicFps", "Dynamic FPS", "Settings", true),
+            new Toggle("mainMenu", "Custom Main Menu (restart game)", "Settings", true)
     );
 
     public static final List<Slider> SLIDERS = List.of(

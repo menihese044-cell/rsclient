@@ -22,6 +22,7 @@ public class RsClientMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         RsConfig.load();
+        MainMenu.register();
 
         KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of(ID, "main"));
         openGui = KeyBindingHelper.registerKeyBinding(
@@ -40,6 +41,6 @@ public class RsClientMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(Features::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Combat::tick);
 
-        LOG.info("RS Client 0.3.0 loaded. Tekan F9!");
+        LOG.info("RS Client 0.3.1 loaded. Tekan F9!");
     }
 }
