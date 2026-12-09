@@ -2,6 +2,7 @@ package dev.rsclient;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.option.SimpleOption;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -26,7 +27,9 @@ public final class Features {
         zoom(mc, cfg);
         dynamicFps(mc, cfg);
         particles(mc, cfg);
+        weather(mc, cfg);
 
+        if (tickCount % 10 == 0) ParticleFilter.refresh();
         if (++tickCount % 100 == 0) RsConfig.saveIfDirty();
     }
 
@@ -94,6 +97,15 @@ public final class Features {
             po.setValue((E) savedParticles);
             particlesApplied = false;
         }
+    }
+
+    /** Weather Changer = cuma di client (visual). 0 Default, 1 Clear, 2 Rain, 3 Thunder. */
+    private static void weather(MinecraftClient mc, RsConfig cfg) {
+        int mode = (int) cfg.val("weather");
+        ClientWorld w = mc.world;
+        if (mode == 0 || w == null) return;
+        w.setRainGradient(mode == 1 ? 0f : 1f);
+        w.setThunderGradient(mode == 3 ? 1f : 0f);
     }
 
     /** Tombol di GUI: setelan ringan buat PC kentang. */

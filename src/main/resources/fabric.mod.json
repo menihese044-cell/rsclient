@@ -4,17 +4,27 @@
   "version": "${version}",
   "name": "RS Client",
   "description": "Client PvP ringan: FPS, visual, HUD. Hitam-putih-ungu.",
-  "authors": ["RS"],
+  "authors": [
+    "RS"
+  ],
   "license": "MIT",
   "icon": "assets/rsclient/icon.png",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.rsclient.RsClientMod"]
+    "client": [
+      "dev.rsclient.RsClientMod"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "~1.21.11",
     "java": ">=21",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    {
+      "config": "rsclient.mixins.json",
+      "environment": "client"
+    }
+  ]
 }

@@ -129,10 +129,10 @@ public class RsScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
         ctx.drawText(textRenderer, "RS CLIENT", px + 10, py + 9, 0xFFFFFFFF, true);
-        ctx.drawText(textRenderer, "Beta 0.2.0", px + 10, py + PH - 20, 0xFFB388FF, false);
+        ctx.drawText(textRenderer, "Beta 0.3.0", px + 10, py + PH - 20, 0xFFB388FF, false);
         if (shown == 0) {
             String msg = category.equals("Combat") && search.getText().isEmpty()
-                    ? "Combat: Beta 0.2.0 (soon!)" : "Nggak ada hasil :(";
+                    ? "Combat: Beta 0.3.0 (soon!)" : "Nggak ada hasil :(";
             ctx.drawText(textRenderer, msg, px + 92, py + 34, 0xFFAAAAAA, false);
         }
     }
