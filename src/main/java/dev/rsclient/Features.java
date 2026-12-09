@@ -12,6 +12,9 @@ public final class Features {
     private static int savedFps, savedFov, tickCount;
     private static Enum<?> savedParticles;
 
+    /** True kalau night vision yang aktif itu buatan Fullbright (biar nggak muncul di Potion Effects). */
+    public static boolean fakeNightVision() { return nvApplied; }
+
     public static void tick(MinecraftClient mc) {
         RsConfig cfg = RsConfig.get();
 

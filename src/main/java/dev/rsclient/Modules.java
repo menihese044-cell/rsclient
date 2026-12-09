@@ -9,6 +9,11 @@ public final class Modules {
                          double min, double max, double def, boolean integer, String[] labels) {}
 
     public static final List<Toggle> TOGGLES = List.of(
+            // Combat
+            new Toggle("targetHud", "Target HUD", "Combat", true),
+            new Toggle("hitIndicator", "Hit Indicator", "Combat", true),
+            new Toggle("crosshair", "Custom Crosshair", "Combat", false),
+            new Toggle("sideShield", "Side Shield", "Combat", false),
             // Visuals
             new Toggle("fullbright", "Fullbright", "Visuals", false),
             new Toggle("zoom", "Zoom (hold C)", "Visuals", true),
@@ -17,6 +22,9 @@ public final class Modules {
             new Toggle("fps", "FPS Display", "HUD", true),
             new Toggle("cps", "CPS Counter", "HUD", true),
             new Toggle("keystrokes", "Keystrokes", "HUD", true),
+            new Toggle("armor", "Armor Status", "HUD", true),
+            new Toggle("durability", "Durability Warning", "HUD", true),
+            new Toggle("effects", "Potion Effects", "HUD", false),
             new Toggle("ping", "Ping Display", "HUD", false),
             new Toggle("coords", "Coordinates", "HUD", false),
             new Toggle("direction", "Direction HUD", "HUD", false),
@@ -26,10 +34,17 @@ public final class Modules {
     );
 
     public static final List<Slider> SLIDERS = List.of(
+            new Slider("crosshairStyle", "Crosshair Style", "Combat", 0, 2, 0, true,
+                    new String[]{"Cross", "Dot", "Circle"}),
+            new Slider("crosshairColor", "Crosshair Color", "Combat", 0, 4, 1, true,
+                    new String[]{"White", "Purple", "Cyan", "Red", "Green"}),
+            new Slider("crosshairSize", "Crosshair Size", "Combat", 2, 12, 5, true, null),
+            new Slider("crosshairGap", "Crosshair Gap", "Combat", 0, 8, 2, true, null),
             new Slider("zoomFov", "Zoom FOV", "Visuals", 30, 70, 30, true, null),
             new Slider("particleLevel", "Particle Level", "Visuals", 0, 1, 0, true,
                     new String[]{"Decreased", "Minimal"}),
             new Slider("hudOpacity", "HUD Opacity %", "HUD", 0, 100, 45, true, null),
+            new Slider("durabilityPct", "Warn below %", "HUD", 5, 50, 10, true, null),
             new Slider("dynamicFpsLimit", "Background FPS", "Settings", 10, 60, 15, true, null)
     );
 
