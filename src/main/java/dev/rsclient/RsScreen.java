@@ -1,171 +1,292 @@
 package dev.rsclient;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** GUI F9: sidebar kategori, search, toggle, slider, Save/Reset/Close. Scroll pakai mouse wheel. */
+/**
+ * GUI F9 desain baru: panel kaca transparan, tab di kiri, toggle switch + slider halus.
+ * Semua digambar manual dan klik dibaca lewat GLFW polling (stabil di berbagai versi MC).
+ */
 public class RsScreen extends Screen {
-    private static final int ROWS = 7, PW = 340, PH = 224;
-    private static final int ACCENT = 0xFFB388FF;
     private static final String[] CATS = {"Combat", "Visuals", "HUD", "Settings"};
+    private static final int ROW_H = 22, PITCH = 24, SIDEBAR = 96;
     private static String category = "Visuals";
 
-    private record Entry(ClickableWidget w, String cat, String name) {}
+    private enum Kind { TOGGLE, SLIDER, ACTION }
 
-    private final List<Entry> entries = new ArrayList<>();
-    private final List<ButtonWidget> catButtons = new ArrayList<>();
+    private static final class Row {
+        final Kind kind;
+        final String id, name, cat;
+        final Modules.Slider slider;
+        final Runnable action;
+        float knob, hover;
+
+        Row(Kind kind, String id, String name, String cat, Modules.Slider slider, Runnable action) {
+            this.kind = kind; this.id = id; this.name = name; this.cat = cat;
+            this.slider = slider; this.action = action;
+        }
+    }
+
+    private final List<Row> rows = new ArrayList<>();
+    private List<Row> vis = new ArrayList<>();
     private TextFieldWidget search;
-    private int px, py, scroll, shown;
+    private Row dragging;
+    private Runnable pending;
+    private boolean wasDown, first = true;
+    private int px, py, pw, ph, rv, scroll, cx, cy, cw;
 
     public RsScreen() { super(Text.literal("RS Client")); }
 
     @Override
     protected void init() {
-        entries.clear();
-        catButtons.clear();
+        rows.clear();
         scroll = 0;
-        px = width / 2 - PW / 2;
-        py = Math.max(4, (height - PH) / 2);
+        first = true;
+        pw = Math.min(420, width - 16);
+        rv = Math.max(4, Math.min(9, (height - 86) / PITCH));
+        ph = 70 + rv * PITCH;
+        px = (width - pw) / 2;
+        py = Math.max(4, (height - ph) / 2);
+        cx = px + SIDEBAR + 8;
+        cy = py + 36;
+        cw = pw - SIDEBAR - 16;
 
-        for (int i = 0; i < CATS.length; i++) {
-            String c = CATS[i];
-            ButtonWidget b = ButtonWidget.builder(Text.literal(c), btn -> { category = c; scroll = 0; layout(); })
-                    .dimensions(px + 8, py + 30 + i * 24, 72, 20).build();
-            catButtons.add(addDrawableChild(b));
-        }
-
-        search = new TextFieldWidget(textRenderer, px + 88, py + 4, 244, 18, Text.literal("Search"));
+        search = new TextFieldWidget(textRenderer, cx + 8, py + 13, cw - 16, 10, Text.literal("Search"));
+        search.setDrawsBackground(false);
         search.setPlaceholder(Text.literal("Search modules..."));
-        search.setChangedListener(s -> { scroll = 0; layout(); });
-        addDrawableChild(search);
+        search.setChangedListener(s -> scroll = 0);
+        addSelectableChild(search);
 
-        for (Modules.Toggle m : Modules.TOGGLES) {
-            ButtonWidget b = ButtonWidget.builder(toggleLabel(m), btn -> {
-                RsConfig c = RsConfig.get();
-                c.set(m.id(), !c.on(m.id()));
-                btn.setMessage(toggleLabel(m));
-            }).dimensions(0, 0, 244, 20).build();
-            entries.add(new Entry(addDrawableChild(b), m.category(), m.name()));
-        }
-
-        for (Modules.Slider s : Modules.SLIDERS) {
-            entries.add(new Entry(addDrawableChild(new ValueSlider(0, 0, 244, 20, s)), s.category(), s.name()));
-        }
-
-        ButtonWidget low = ButtonWidget.builder(Text.literal("Apply Low-End Preset"),
-                btn -> Features.lowEndPreset(MinecraftClient.getInstance()))
-                .dimensions(0, 0, 244, 20).build();
-        entries.add(new Entry(addDrawableChild(low), "Settings", "Low-End Preset"));
-
-        int by = py + PH - 28;
-        addDrawableChild(ButtonWidget.builder(Text.literal("Save"), b -> RsConfig.save())
-                .dimensions(px + 88, by, 78, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Reset All"), b -> {
-            RsConfig.reset();
-            MinecraftClient.getInstance().setScreen(new RsScreen());
-        }).dimensions(px + 171, by, 78, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Close"), b -> close())
-                .dimensions(px + 254, by, 78, 20).build());
-
-        layout();
+        buildRows();
     }
 
-    private static Text toggleLabel(Modules.Toggle m) {
-        boolean on = RsConfig.get().on(m.id());
-        return Text.literal(m.name() + ": ")
-                .append(Text.literal(on ? "ON" : "OFF").formatted(on ? Formatting.GREEN : Formatting.RED));
+    private static Row action(String name, String cat, Runnable r) {
+        return new Row(Kind.ACTION, name, name, cat, null, r);
     }
 
-    /** Atur widget mana yang tampil (filter kategori / search) + posisi sesuai scroll. */
-    private void layout() {
-        String q = search == null ? "" : search.getText().toLowerCase(Locale.ROOT).trim();
-        List<Entry> vis = new ArrayList<>();
-        for (Entry e : entries) {
-            e.w().visible = false;
-            boolean match = q.isEmpty() ? e.cat().equals(category) : e.name().toLowerCase(Locale.ROOT).contains(q);
-            if (match) vis.add(e);
-        }
-        shown = vis.size();
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, shown - ROWS)));
-        for (int i = 0; i < ROWS && i + scroll < shown; i++) {
-            ClickableWidget w = vis.get(i + scroll).w();
-            w.visible = true;
-            w.setX(px + 88);
-            w.setY(py + 28 + i * 22);
-        }
-        for (int i = 0; i < catButtons.size(); i++) {
-            boolean sel = q.isEmpty() && CATS[i].equals(category);
-            catButtons.get(i).setMessage(Text.literal((sel ? "> " : "") + CATS[i]));
+    private void buildRows() {
+        for (String c : CATS) {
+            if (c.equals("HUD")) {
+                rows.add(action("Edit HUD Layout (drag & drop)", c,
+                        () -> pending = () -> MinecraftClient.getInstance().setScreen(new HudEditorScreen(this))));
+                rows.add(action("Reset HUD positions", c, HudLayout::resetPositions));
+            }
+            for (Modules.Toggle t : Modules.TOGGLES) {
+                if (t.category().equals(c)) rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), c, null, null));
+            }
+            for (Modules.Slider s : Modules.SLIDERS) {
+                if (s.category().equals(c)) rows.add(new Row(Kind.SLIDER, s.id(), s.name(), c, s, null));
+            }
+            if (c.equals("Settings")) {
+                rows.add(action("Apply Low-End Preset", c,
+                        () -> Features.lowEndPreset(MinecraftClient.getInstance())));
+            }
         }
     }
 
-    // Sengaja tanpa @Override: kalau signature beda di versi lain, nggak bikin compile error.
+    private void computeVisible() {
+        String q = search.getText().toLowerCase(Locale.ROOT).trim();
+        vis = new ArrayList<>();
+        for (Row r : rows) {
+            boolean m = q.isEmpty() ? r.cat.equals(category) : r.name.toLowerCase(Locale.ROOT).contains(q);
+            if (m) vis.add(r);
+        }
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, vis.size() - rv)));
+    }
+
+    private int trackX() { return cx + (int) (cw * 0.42); }
+    private int trackW() { return cw - (int) (cw * 0.42) - 82; }
+
+    // Tanpa @Override di 3 method ini: kalau signature beda, game tetap jalan (fallback bawaan).
     public boolean mouseScrolled(double mx, double my, double hAmount, double vAmount) {
         scroll -= (int) Math.signum(vAmount);
-        layout();
         return true;
     }
 
-    // Background kustom: dim gelap + panel hitam transparan + garis ungu.
-    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        ctx.fill(0, 0, width, height, 0xB0050508);
-        ctx.fill(px, py, px + PW, py + PH, 0xE00B0B10);
-        ctx.fill(px, py, px + PW, py + 2, ACCENT);
-        ctx.fill(px + 84, py + 26, px + 85, py + PH - 8, 0x40FFFFFF);
+    public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
+        ctx.fill(0, 0, width, height, 0x55000000); // dim tipis, tanpa blur -> dunia tetap kelihatan
     }
+
+    public boolean shouldPause() { return false; } // live preview: game nggak ke-pause
+
+    public void removed() { RsConfig.saveIfDirty(); }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawText(textRenderer, "RS CLIENT", px + 10, py + 9, 0xFFFFFFFF, true);
-        ctx.drawText(textRenderer, "Beta 0.3.1", px + 10, py + PH - 20, 0xFFB388FF, false);
-        if (shown == 0) {
-            String msg = category.equals("Combat") && search.getText().isEmpty()
-                    ? "Belum ada modul di sini" : "Nggak ada hasil :(";
-            ctx.drawText(textRenderer, msg, px + 92, py + 34, 0xFFAAAAAA, false);
+    public void render(DrawContext ctx, int mx, int my, float delta) {
+        if (pending != null) { Runnable r = pending; pending = null; r.run(); return; }
+        super.render(ctx, mx, my, delta);
+        HudStyle.refresh();
+        RsConfig cfg = RsConfig.get();
+        TextRenderer tr = textRenderer;
+        int accent = HudStyle.accent;
+
+        boolean down = GLFW.glfwGetMouseButton(MinecraftClient.getInstance().getWindow().getHandle(),
+                GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        if (first) { wasDown = down; first = false; }
+        computeVisible();
+        if (down && !wasDown) press(mx, my);
+        if (down && dragging != null) drag(mx);
+        if (!down) {
+            if (dragging != null) RsConfig.saveIfDirty();
+            dragging = null;
+        }
+        wasDown = down;
+
+        // ---------- panel kaca ----------
+        Gfx.rrect(ctx, px, py, pw, ph, 7, Gfx.argb((int) (cfg.val("guiOpacity") * 2.55), 0x0C0C14));
+        int bc = Gfx.argb(0x30, 0xFFFFFF);
+        ctx.fill(px + 7, py + ph - 1, px + pw - 7, py + ph, bc);
+        ctx.fill(px, py + 7, px + 1, py + ph - 7, bc);
+        ctx.fill(px + pw - 1, py + 7, px + pw, py + ph - 7, bc);
+        ctx.fill(px + 14, py, px + pw - 14, py + 1, accent);
+        Gfx.rrect(ctx, px + 6, py + 34, SIDEBAR - 4, ph - 40, 5, Gfx.argb(0x30, 0x000000));
+
+        // brand
+        Gfx.rrect(ctx, px + 12, py + 11, 20, 13, 3, accent);
+        ctx.drawText(tr, "RS", px + 16, py + 14, 0xFF000000, false);
+        ctx.drawText(tr, "CLIENT", px + 38, py + 14, 0xFFFFFFFF, true);
+        ctx.drawText(tr, "v0.3.2", px + 14, py + ph - 16, 0xFF777777, false);
+
+        // search
+        Gfx.rrect(ctx, cx, py + 8, cw, 18, 5, Gfx.argb(0x28, 0xFFFFFF));
+        search.render(ctx, mx, my, delta);
+
+        // ---------- tab kategori ----------
+        boolean searching = !search.getText().trim().isEmpty();
+        for (int i = 0; i < CATS.length; i++) {
+            int ty = py + 40 + i * 26;
+            boolean sel = !searching && CATS[i].equals(category);
+            boolean hov = Gfx.in(mx, my, px + 10, ty, SIDEBAR - 8, 22);
+            if (sel) {
+                Gfx.rrect(ctx, px + 10, ty, SIDEBAR - 8, 22, 5, Gfx.argb(0x44, accent));
+                ctx.fill(px + 10, ty + 5, px + 12, ty + 17, accent);
+            } else if (hov) {
+                Gfx.rrect(ctx, px + 10, ty, SIDEBAR - 8, 22, 5, Gfx.argb(0x16, 0xFFFFFF));
+            }
+            ctx.drawText(tr, CATS[i], px + 22, ty + 7, sel ? 0xFFFFFFFF : 0xFFAAAAAA, false);
+        }
+
+        // ---------- baris modul ----------
+        for (int i = 0; i < rv && i + scroll < vis.size(); i++) {
+            Row r = vis.get(i + scroll);
+            int y = cy + i * PITCH;
+            boolean hov = Gfx.in(mx, my, cx, y, cw, ROW_H);
+            r.hover += ((hov ? 1f : 0f) - r.hover) * 0.3f;
+            if (r.kind == Kind.ACTION) {
+                Gfx.rrect(ctx, cx, y, cw, ROW_H, 5, Gfx.argb((int) (0x28 + 0x30 * r.hover), accent));
+                ctx.drawText(tr, r.name, cx + 8, y + 7, 0xFFFFFFFF, false);
+                ctx.drawText(tr, ">", cx + cw - 14, y + 7, accent, false);
+                continue;
+            }
+            Gfx.rrect(ctx, cx, y, cw, ROW_H, 5, Gfx.argb((int) (14 + 22 * r.hover), 0xFFFFFF));
+            if (r.kind == Kind.TOGGLE) {
+                boolean on = cfg.on(r.id);
+                r.knob += ((on ? 1f : 0f) - r.knob) * 0.35f;
+                ctx.drawText(tr, Gfx.fit(tr, r.name, cw - 56), cx + 8, y + 7, 0xFFFFFFFF, false);
+                int bx = cx + cw - 34, by = y + (ROW_H - 12) / 2;
+                Gfx.rrect(ctx, bx, by, 26, 12, 6, Gfx.mix(0x55FFFFFF, accent, r.knob));
+                Gfx.rrect(ctx, bx + 2 + Math.round(r.knob * 14), by + 2, 8, 8, 4, 0xFFFFFFFF);
+            } else {
+                Modules.Slider s = r.slider;
+                double v = cfg.val(s.id());
+                float n = (float) Math.max(0, Math.min(1, (v - s.min()) / (s.max() - s.min())));
+                int tx = trackX(), tw = trackW();
+                ctx.drawText(tr, Gfx.fit(tr, r.name, tx - cx - 14), cx + 8, y + 7, 0xFFFFFFFF, false);
+                int ty = y + ROW_H / 2 - 2;
+                Gfx.rrect(ctx, tx, ty, tw, 4, 2, Gfx.argb(0x40, 0xFFFFFF));
+                Gfx.rrect(ctx, tx, ty, Math.max(4, Math.round(n * tw)), 4, 2, accent);
+                Gfx.rrect(ctx, tx + Math.round(n * tw) - 4, y + ROW_H / 2 - 4, 8, 8, 4, 0xFFFFFFFF);
+                String val = valueText(s, v);
+                ctx.drawText(tr, val, cx + cw - 8 - tr.getWidth(val), y + 7, accent, false);
+            }
+        }
+        if (vis.isEmpty()) {
+            ctx.drawText(tr, "Nggak ada hasil :(", cx + 8, cy + 8, 0xFF999999, false);
+        }
+
+        // scrollbar
+        if (vis.size() > rv) {
+            int th = rv * PITCH - 4;
+            Gfx.rrect(ctx, cx + cw + 2, cy, 3, th, 1, Gfx.argb(0x20, 0xFFFFFF));
+            int kh = Math.max(12, th * rv / vis.size());
+            int ky = cy + (th - kh) * scroll / Math.max(1, vis.size() - rv);
+            Gfx.rrect(ctx, cx + cw + 2, ky, 3, kh, 1, accent);
+        }
+
+        // ---------- footer ----------
+        int fy = py + ph - 26, bw = 66;
+        int closeX = cx + cw - bw, resetX = closeX - bw - 6, saveX = resetX - bw - 6;
+        footer(ctx, tr, saveX, fy, bw, "Save", Gfx.in(mx, my, saveX, fy, bw, 18), true);
+        footer(ctx, tr, resetX, fy, bw, "Reset All", Gfx.in(mx, my, resetX, fy, bw, 18), false);
+        footer(ctx, tr, closeX, fy, bw, "Close", Gfx.in(mx, my, closeX, fy, bw, 18), false);
+    }
+
+    private static void footer(DrawContext ctx, TextRenderer tr, int x, int y, int w, String label,
+                               boolean hov, boolean primary) {
+        int col = primary ? Gfx.argb(hov ? 0xFF : 0xCC, HudStyle.accent)
+                : Gfx.argb(hov ? 0x50 : 0x2A, 0xFFFFFF);
+        Gfx.rrect(ctx, x, y, w, 18, 5, col);
+        ctx.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + 5,
+                primary ? 0xFF000000 : 0xFFFFFFFF, false);
+    }
+
+    private static String valueText(Modules.Slider s, double v) {
+        if (s.labels() != null) {
+            int i = (int) Math.max(0, Math.min(s.labels().length - 1, Math.round(v)));
+            return s.labels()[i];
+        }
+        return String.valueOf((int) Math.round(v));
+    }
+
+    private void press(int mx, int my) {
+        for (int i = 0; i < CATS.length; i++) {
+            if (Gfx.in(mx, my, px + 10, py + 40 + i * 26, SIDEBAR - 8, 22)) {
+                category = CATS[i];
+                search.setText("");
+                scroll = 0;
+                return;
+            }
+        }
+        int fy = py + ph - 26, bw = 66;
+        int closeX = cx + cw - bw, resetX = closeX - bw - 6, saveX = resetX - bw - 6;
+        if (Gfx.in(mx, my, saveX, fy, bw, 18)) { RsConfig.save(); return; }
+        if (Gfx.in(mx, my, resetX, fy, bw, 18)) { RsConfig.reset(); return; }
+        if (Gfx.in(mx, my, closeX, fy, bw, 18)) {
+            pending = () -> MinecraftClient.getInstance().setScreen(null);
+            return;
+        }
+        for (int i = 0; i < rv && i + scroll < vis.size(); i++) {
+            int y = cy + i * PITCH;
+            if (!Gfx.in(mx, my, cx, y, cw, ROW_H)) continue;
+            Row r = vis.get(i + scroll);
+            switch (r.kind) {
+                case TOGGLE -> {
+                    RsConfig c = RsConfig.get();
+                    c.set(r.id, !c.on(r.id));
+                }
+                case SLIDER -> {
+                    if (mx >= trackX() - 8) { dragging = r; drag(mx); }
+                }
+                case ACTION -> r.action.run();
+            }
+            return;
         }
     }
 
-    private static final class ValueSlider extends SliderWidget {
-        private final Modules.Slider def;
-
-        ValueSlider(int x, int y, int w, int h, Modules.Slider d) {
-            super(x, y, w, h, Text.empty(), (RsConfig.get().val(d.id()) - d.min()) / (d.max() - d.min()));
-            this.def = d;
-            updateMessage();
-        }
-
-        private double real() {
-            double v = def.min() + value * (def.max() - def.min());
-            return def.integer() ? Math.round(v) : v;
-        }
-
-        @Override
-        protected void updateMessage() {
-            if (def == null) return;
-            double v = real();
-            String txt;
-            if (def.labels() != null) {
-                int i = (int) Math.max(0, Math.min(def.labels().length - 1, v));
-                txt = def.labels()[i];
-            } else {
-                txt = String.valueOf((int) v);
-            }
-            setMessage(Text.literal(def.name() + ": " + txt));
-        }
-
-        @Override
-        protected void applyValue() { RsConfig.get().setVal(def.id(), real()); }
+    private void drag(int mx) {
+        Modules.Slider s = dragging.slider;
+        double n = Math.max(0, Math.min(1, (mx - trackX()) / (double) trackW()));
+        double v = s.min() + n * (s.max() - s.min());
+        if (s.integer()) v = Math.round(v);
+        RsConfig.get().setVal(s.id(), v);
     }
 }

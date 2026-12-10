@@ -35,6 +35,8 @@ public final class Modules {
             new Toggle("armor", "Armor Status", "HUD", true),
             new Toggle("durability", "Durability Warning", "HUD", true),
             new Toggle("effects", "Potion Effects", "HUD", false),
+            new Toggle("hudShadow", "HUD Text Shadow", "HUD", true),
+            new Toggle("hudBar", "HUD Accent Bar", "HUD", true),
             new Toggle("ping", "Ping Display", "HUD", false),
             new Toggle("coords", "Coordinates", "HUD", false),
             new Toggle("direction", "Direction HUD", "HUD", false),
@@ -59,7 +61,18 @@ public final class Modules {
             new Slider("weather", "Weather Changer", "Visuals", 0, 3, 0, true,
                     new String[]{"Default", "Clear", "Rain", "Thunder"}),
             new Slider("hudOpacity", "HUD Opacity %", "HUD", 0, 100, 45, true, null),
+            new Slider("hudScale", "HUD Size %", "HUD", 50, 200, 100, true, null),
+            new Slider("hudBgStyle", "HUD Background", "HUD", 0, 2, 0, true,
+                    new String[]{"Solid", "Glass", "None"}),
+            new Slider("hudTextColor", "HUD Text Color", "HUD", 0, 2, 0, true,
+                    new String[]{"White", "Light Gray", "Accent"}),
             new Slider("durabilityPct", "Warn below %", "HUD", 5, 50, 10, true, null),
+            new Slider("accentPreset", "Accent Color", "Settings", 0, 6, 0, true,
+                    new String[]{"Purple", "Cyan", "Red", "Green", "White", "Gold", "Custom RGB"}),
+            new Slider("accentR", "Custom Red", "Settings", 0, 255, 179, true, null),
+            new Slider("accentG", "Custom Green", "Settings", 0, 255, 136, true, null),
+            new Slider("accentB", "Custom Blue", "Settings", 0, 255, 255, true, null),
+            new Slider("guiOpacity", "GUI Opacity %", "Settings", 20, 95, 62, true, null),
             new Slider("dynamicFpsLimit", "Background FPS", "Settings", 10, 60, 15, true, null)
     );
 

@@ -71,7 +71,7 @@ public final class MainMenu {
         ctx.fill(0, top, 190, h, 0x99000000);
         ctx.fill(0, top, 190, top + 2, ACCENT);
         ctx.drawText(tr, Text.literal("RS CLIENT").formatted(Formatting.BOLD), 20, top + 8, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "Beta 0.3.1", 20, top + 20, ACCENT, false);
+        ctx.drawText(tr, "Beta 0.3.2", 20, top + 20, ACCENT, false);
 
         for (int i = 0; i < 4; i++) {
             ClickableWidget b = BTNS.get(i);

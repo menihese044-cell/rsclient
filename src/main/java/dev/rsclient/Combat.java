@@ -21,7 +21,6 @@ import java.util.List;
  * (crosshair target). Nggak ada scan dunia, nggak ada info tersembunyi.
  */
 public final class Combat {
-    private static final int ACCENT = 0xFFB388FF;
     private static final int[] CROSS_COLORS = {0xFFFFFFFF, 0xFFB388FF, 0xFF4DD0E1, 0xFFFF5252, 0xFF69F0AE};
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -86,18 +85,17 @@ public final class Combat {
         RsConfig cfg = RsConfig.get();
         TextRenderer tr = mc.textRenderer;
         int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
-        int bg = ((int) (cfg.val("hudOpacity") * 2.55) & 0xFF) << 24;
+        HudStyle.refresh();
 
-        if (cfg.on("targetHud")) targetHud(ctx, tr, p, w, h, bg);
+        if (cfg.on("targetHud")) targetHud(ctx, tr, p, w, h);
         if (cfg.on("hitIndicator") && hitFlash > 0) hitMarker(ctx, w, h);
-        if (cfg.on("armor")) armor(ctx, tr, p, w, h, bg);
+        if (cfg.on("armor")) armor(ctx, tr, p, w, h);
         if (cfg.on("sideShield")) shield(ctx, tr, p, h);
-        if (cfg.on("effects")) effects(ctx, tr, p, cfg, bg);
+        if (cfg.on("effects")) effects(ctx, tr, p);
         if (!WARN.isEmpty()) warnings(ctx, tr, w);
     }
 
-    private static void targetHud(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p,
-                                  int w, int h, int bg) {
+    private static void targetHud(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p, int w, int h) {
         LivingEntity t = target;
         if (t == null || !t.isAlive()) return;
         String name = t.getName().getString();
@@ -105,10 +103,10 @@ public final class Combat {
         float hp = t.getHealth();
         float max = Math.max(1f, t.getMaxHealth());
         float frac = Math.max(0f, Math.min(1f, hp / max));
+        boolean tf = HudStyle.begin(ctx, "target");
         int x = w / 2 + 18, y = h / 2 + 12, bw = 124;
-        ctx.fill(x, y, x + bw, y + 32, bg);
-        ctx.fill(x, y, x + 2, y + 32, ACCENT);
-        ctx.drawText(tr, name, x + 6, y + 4, 0xFFFFFFFF, true);
+        HudStyle.panel(ctx, x, y, bw, 32);
+        HudStyle.drawText(ctx, tr, name, x + 6, y + 4);
         ctx.fill(x + 6, y + 15, x + bw - 6, y + 20, 0x80000000);
         int col = frac > 0.5f ? 0xFF69F0AE : (frac > 0.25f ? 0xFFFFD54F : 0xFFFF5252);
         ctx.fill(x + 6, y + 15, x + 6 + (int) ((bw - 12) * frac), y + 20, col);
@@ -116,6 +114,7 @@ public final class Combat {
         double hpShow = Math.round(hp * 10) / 10.0;
         ctx.drawText(tr, "HP " + hpShow + "/" + Math.round(max) + "  " + dist + "m",
                 x + 6, y + 22, 0xFFCCCCCC, false);
+        HudStyle.end(ctx, tf);
     }
 
     /** Tanda X merah memudar di sekitar crosshair pas serangan kena. */
@@ -157,35 +156,36 @@ public final class Combat {
         }
     }
 
-    private static void armor(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p,
-                              int w, int h, int bg) {
+    private static void armor(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p, int w, int h) {
+        boolean t = HudStyle.begin(ctx, "armor");
         int x = w - 24, y = h - 94;
-        ctx.fill(x - 3, y - 3, x + 19, y + 4 * 18 + 1, bg);
-        ctx.fill(x - 3, y - 3, x + 19, y - 1, ACCENT);
+        HudStyle.panel(ctx, x - 3, y - 3, 22, 76);
         for (int i = 0; i < 4; i++) {
             ItemStack st = p.getEquippedStack(ARMOR[i]);
             if (st.isEmpty()) continue;
             ctx.drawItem(st, x, y + i * 18);
             ctx.drawStackOverlay(tr, st, x, y + i * 18);
         }
+        HudStyle.end(ctx, t);
     }
 
-    /** Side Shield = indikator perisai di sisi kiri layar; menyala ungu pas lagi nge-block. */
+    /** Side Shield = indikator perisai di sisi kiri layar; menyala pas lagi nge-block. */
     private static void shield(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p, int h) {
         ItemStack st = ItemStack.EMPTY;
         if (p.getOffHandStack().isOf(Items.SHIELD)) st = p.getOffHandStack();
         else if (p.getMainHandStack().isOf(Items.SHIELD)) st = p.getMainHandStack();
         if (st.isEmpty()) return;
-        boolean blocking = p.isBlocking();
+        boolean t = HudStyle.begin(ctx, "shield");
         int x = 6, y = h / 2 + 10;
-        ctx.fill(x - 3, y - 3, x + 21, y + 21, blocking ? 0xCCB388FF : 0x99000000);
-        ctx.fill(x - 3, y - 3, x - 1, y + 21, ACCENT);
+        HudStyle.panel(ctx, x - 3, y - 3, 24, 24);
+        if (p.isBlocking()) ctx.fill(x - 3, y - 3, x + 21, y + 21, Gfx.argb(0x88, HudStyle.accent));
         ctx.drawItem(st, x, y);
         ctx.drawStackOverlay(tr, st, x, y);
+        HudStyle.end(ctx, t);
     }
 
-    private static void effects(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p,
-                                RsConfig cfg, int bg) {
+    private static void effects(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p) {
+        boolean t = HudStyle.begin(ctx, "effects");
         int x = 6, y = 72, n = 0;
         for (StatusEffectInstance ef : p.getStatusEffects()) {
             if (n >= 8) break;
@@ -196,11 +196,11 @@ public final class Combat {
             String time = ef.isInfinite() ? "inf" : (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
             String line = name + " " + (ef.getAmplifier() + 1) + "  " + time;
             int ly = y + n * 11;
-            ctx.fill(x, ly, x + tr.getWidth(line) + 10, ly + 11, bg);
-            ctx.fill(x, ly, x + 2, ly + 11, ACCENT);
-            ctx.drawText(tr, line, x + 6, ly + 2, 0xFFFFFFFF, true);
+            HudStyle.panel(ctx, x, ly, tr.getWidth(line) + 10, 11);
+            HudStyle.drawText(ctx, tr, line, x + 6, ly + 2);
             n++;
         }
+        HudStyle.end(ctx, t);
     }
 
     private static void warnings(DrawContext ctx, TextRenderer tr, int w) {
