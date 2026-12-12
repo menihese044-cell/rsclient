@@ -85,26 +85,52 @@ public final class MainMenu {
             ctx.fill(22, 54, 22 + 70, 56, accent);
         }
 
+        updateTint();
         int top = BTNS.get(0).getY() - 34;
-        ctx.fill(0, top, 190, h, 0x99000000);
-        ctx.fill(0, top, 190, top + 2, accent);
-        ctx.drawText(tr, Text.literal("RS CLIENT").formatted(Formatting.BOLD), 20, top + 8, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "Beta 0.3.3", 20, top + 20, accent, false);
+        int cx0 = 10, cy0 = top - 6, cw = 182, ch = h - 12 - cy0;
+        int hi = Gfx.mix(0xFF000000 | tintCol(1.7f), 0xFFFFFFFF, 0.30f);
+
+        // bayangan lembut + kartu kaca
+        Gfx.rrect(ctx, cx0 - 3, cy0 - 3, cw + 6, ch + 6, 12, Gfx.argb(0x20, 0x000000));
+        Gfx.rrect(ctx, cx0, cy0, cw, ch, 9, Gfx.argb(0x9A, tintCol(0.26f)));
+        Gfx.rrect(ctx, cx0 + 12, cy0 + 1, cw - 24, 2, 1, Gfx.argb(0xB0, hi));
+
+        ctx.drawText(tr, Text.literal("RS CLIENT").formatted(Formatting.BOLD), 22, top + 6, 0xFFFFFFFF, true);
+        ctx.drawText(tr, "Beta 0.3.4", 22, top + 18, hi, false);
 
         for (int i = 0; i < 4; i++) {
             ClickableWidget b = BTNS.get(i);
             int x = b.getX(), y = b.getY(), bw = b.getWidth(), bh = b.getHeight();
-            boolean hov = b.isHovered();
-            ctx.fill(x, y, x + bw, y + bh, hov ? 0xF02A1F44 : 0xE00B0B10);
-            ctx.fill(x, y, x + 2, y + bh, hov ? accent : 0xFF3A3A44);
-            int tx = x + 10;
+            HOV[i] += ((b.isHovered() ? 1f : 0f) - HOV[i]) * 0.25f;
+            int normal = Gfx.argb(0x66, tintCol(0.15f));
+            int hover = Gfx.argb(0xC8, Gfx.mix(0xFF000000 | tintCol(1.3f), 0xFFFFFFFF, 0.22f) & 0xFFFFFF);
+            Gfx.rrect(ctx, x, y, bw, bh, 6, Gfx.mix(normal, hover, HOV[i]));
+            if (HOV[i] > 0.05f) Gfx.rrect(ctx, x + 5, y + 5, 2, bh - 10, 1, Gfx.argb((int) (255 * HOV[i]), accent));
+            int tx = x + 13 + Math.round(HOV[i] * 2);
             if (i == 3) { // tombol Quit: badge RS
-                ctx.fill(x + 8, y + 4, x + 24, y + 16, accent);
+                Gfx.rrect(ctx, x + 8, y + 4, 16, 12, 3, accent);
                 ctx.drawText(tr, "RS", x + 11, y + 6, 0xFF000000, false);
-                tx = x + 30;
+                tx = x + 31;
             }
             ctx.drawText(tr, b.getMessage(), tx, y + (bh - 8) / 2, 0xFFFFFFFF, true);
         }
+    }
+
+    // ---- warna kaca = rata-rata warna video di area tombol (halus, nggak kedip) ----
+    private static final float[] HOV = new float[4];
+    private static float tr0 = -1, tg0, tb0;
+
+    private static void updateTint() {
+        int t = MenuVideo.tint();
+        float r, g, b;
+        if (t < 0) { r = 70; g = 46; b = 100; }
+        else { r = (t >> 16) & 255; g = (t >> 8) & 255; b = t & 255; }
+        if (tr0 < 0) { tr0 = r; tg0 = g; tb0 = b; }
+        tr0 += (r - tr0) * 0.05f; tg0 += (g - tg0) * 0.05f; tb0 += (b - tb0) * 0.05f;
+    }
+
+    private static int tintCol(float m) {
+        return ((int) Math.min(255, tr0 * m) << 16) | ((int) Math.min(255, tg0 * m) << 8) | (int) Math.min(255, tb0 * m);
     }
 
     private MainMenu() {}

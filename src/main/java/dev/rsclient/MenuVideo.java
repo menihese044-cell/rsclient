@@ -31,6 +31,7 @@ public final class MenuVideo {
     private static volatile boolean running;
     private static volatile int[] ready;
     private static volatile int readyW, readyH, readyIdx = -1;
+    private static volatile int tintRgb = -1; // warna rata-rata area kiri-bawah (-1 = belum ada)
 
     private static NativeImageBackedTexture tex;
     private static int texW, texH, shownIdx = -1;
@@ -62,8 +63,12 @@ public final class MenuVideo {
         }
     }
 
+    /** Warna rata-rata area tombol (0xRRGGBB), atau -1 kalau video nggak aktif. */
+    public static int tint() { return running ? tintRgb : -1; }
+
     public static void stop() {
         running = false;
+        tintRgb = -1;
         release();
     }
 
@@ -90,6 +95,15 @@ public final class MenuVideo {
                     if (img != null) {
                         int w = img.getWidth(), h = img.getHeight();
                         int[] px = img.getRGB(0, 0, w, h, null, 0, w);
+                        long sr = 0, sg = 0, sb = 0; int cnt = 0;
+                        int xMax = (int) (w * 0.32), yMin = (int) (h * 0.55);
+                        for (int yy = yMin; yy < h; yy += 8) {
+                            for (int xx = 0; xx < xMax; xx += 8) {
+                                int c = px[yy * w + xx];
+                                sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255; cnt++;
+                            }
+                        }
+                        if (cnt > 0) tintRgb = ((int) (sr / cnt) << 16) | ((int) (sg / cnt) << 8) | (int) (sb / cnt);
                         readyW = w;
                         readyH = h;
                         ready = px;
