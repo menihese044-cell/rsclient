@@ -22,6 +22,7 @@ public final class RsHud {
     private static boolean lWas, rWas;
 
     public static void render(DrawContext ctx, RenderTickCounter tickCounter) {
+        PerfStats.frame();
         MinecraftClient mc = MinecraftClient.getInstance();
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.options.hudHidden) return;
@@ -48,6 +49,18 @@ public final class RsHud {
             w += 10;
             HudStyle.panel(ctx, 6, 6, w, LINES.size() * 11 + 4);
             for (int i = 0; i < LINES.size(); i++) HudStyle.drawText(ctx, tr, LINES.get(i), 12, 9 + i * 11);
+            HudStyle.end(ctx, t);
+        }
+
+        // ---- perf stats ----
+        if (cfg.on("perfStats") || PerfStats.benching()) {
+            boolean t = HudStyle.begin(ctx, "perf");
+            String[] pl = PerfStats.lines();
+            int w = 0;
+            for (String s : pl) w = Math.max(w, tr.getWidth(s));
+            int px0 = ctx.getScaledWindowWidth() - 112;
+            HudStyle.panel(ctx, px0, 6, w + 10, pl.length * 11 + 4);
+            for (int i = 0; i < pl.length; i++) HudStyle.drawText(ctx, tr, pl[i], px0 + 6, 9 + i * 11);
             HudStyle.end(ctx, t);
         }
 

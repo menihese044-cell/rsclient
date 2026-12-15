@@ -21,6 +21,8 @@ public final class ParticleFilter {
     private static final Map<ParticleType<?>, Integer> CACHE = new ConcurrentHashMap<>();
     private static volatile boolean[] hidden = new boolean[COUNT];
     private static volatile boolean any = false;
+    private static volatile int budget = 0; // 0 = nonaktif
+    private static int spawned = 0;
 
     /** Dipanggil dari tick (tiap ~10 tick) buat baca config terbaru. */
     public static void refresh() {
@@ -48,14 +50,26 @@ public final class ParticleFilter {
         for (boolean b : h) a |= b;
         hidden = h;
         any = a;
+        budget = (int) c.val("particleBudget");
     }
 
-    /** Dipanggil dari mixin tiap partikel mau dibuat. true = boleh muncul. */
+    /** Reset hitungan partikel per tick (dipanggil dari tick). */
+    public static void newTick() { spawned = 0; }
+
+    /**
+     * Dipanggil dari mixin tiap partikel mau dibuat. true = boleh muncul.
+     * Particle Budget: batas jumlah partikel baru per tick. Indikator PvP (crit/damage) SELALU lolos.
+     */
     public static boolean allow(ParticleEffect effect) {
-        if (!any) return true;
+        int bud = budget;
+        if (!any && bud <= 0) return true;
         ParticleType<?> t = effect.getType();
         int cat = CACHE.computeIfAbsent(t, ParticleFilter::catOf);
-        return cat < 0 || !hidden[cat];
+        if (cat >= 0 && hidden[cat]) return false;
+        if (bud > 0 && cat != CRIT && cat != DAMAGE) {
+            if (++spawned > bud) return false;
+        }
+        return true;
     }
 
     private static int catOf(ParticleType<?> t) {

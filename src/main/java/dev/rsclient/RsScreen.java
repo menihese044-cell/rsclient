@@ -17,7 +17,7 @@ import java.util.Locale;
  * Semua digambar manual dan klik dibaca lewat GLFW polling (stabil di berbagai versi MC).
  */
 public class RsScreen extends Screen {
-    private static final String[] CATS = {"Combat", "Visuals", "HUD", "Settings"};
+    private static final String[] CATS = {"Combat", "Visuals", "HUD", "Performance", "Settings"};
     private static final int ROW_H = 22, PITCH = 24, SIDEBAR = 96;
     private static String category = "Visuals";
 
@@ -80,15 +80,27 @@ public class RsScreen extends Screen {
                         () -> pending = () -> MinecraftClient.getInstance().setScreen(new HudEditorScreen(this))));
                 rows.add(action("Reset HUD positions", c, HudLayout::resetPositions));
             }
+            if (c.equals("Performance")) {
+                rows.add(action("Run 30s Benchmark (hasil ke file)", c, () -> pending = () -> {
+                    MinecraftClient m = MinecraftClient.getInstance();
+                    m.setScreen(null);
+                    PerfStats.startBenchmark(m, 30);
+                }));
+                rows.add(action("Apply Low-End Preset (view/sim distance)", c,
+                        () -> Features.lowEndPreset(MinecraftClient.getInstance())));
+                for (Modules.Slider s : Modules.SLIDERS) {
+                    if (s.category().equals(c)) rows.add(new Row(Kind.SLIDER, s.id(), s.name(), c, s, null));
+                }
+                for (Modules.Toggle t : Modules.TOGGLES) {
+                    if (t.category().equals(c)) rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), c, null, null));
+                }
+                continue;
+            }
             for (Modules.Toggle t : Modules.TOGGLES) {
                 if (t.category().equals(c)) rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), c, null, null));
             }
             for (Modules.Slider s : Modules.SLIDERS) {
                 if (s.category().equals(c)) rows.add(new Row(Kind.SLIDER, s.id(), s.name(), c, s, null));
-            }
-            if (c.equals("Settings")) {
-                rows.add(action("Apply Low-End Preset", c,
-                        () -> Features.lowEndPreset(MinecraftClient.getInstance())));
             }
         }
     }
@@ -154,7 +166,7 @@ public class RsScreen extends Screen {
         Gfx.rrect(ctx, px + 12, py + 11, 20, 13, 3, accent);
         ctx.drawText(tr, "RS", px + 16, py + 14, 0xFF000000, false);
         ctx.drawText(tr, "CLIENT", px + 38, py + 14, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "v0.3.4", px + 14, py + ph - 16, 0xFF777777, false);
+        ctx.drawText(tr, "v0.3.5", px + 14, py + ph - 16, 0xFF777777, false);
 
         // search
         Gfx.rrect(ctx, cx, py + 8, cw, 18, 5, Gfx.argb(0x28, 0xFFFFFF));

@@ -23,7 +23,8 @@ public final class HudLayout {
             new G("armor", "Armor Status", 22, 76, 1, 1),
             new G("inv", "Inventory HUD", 166, 58, 1, 0.5),
             new G("target", "Target HUD", 124, 32, 0, 0),
-            new G("shield", "Side Shield", 24, 24, 0, 0.5)
+            new G("shield", "Side Shield", 24, 24, 0, 0.5),
+            new G("perf", "Perf Stats", 100, 48, 0, 0)
     );
 
     public static G get(String id) {
@@ -41,6 +42,7 @@ public final class HudLayout {
             case "inv" -> new double[]{sw - 173, sh / 2.0 - 30};
             case "target" -> new double[]{sw / 2.0 + 18, sh / 2.0 + 12};
             case "shield" -> new double[]{3, sh / 2.0 + 7};
+            case "perf" -> new double[]{sw - 112, 6};
             default -> new double[]{0, 0};
         };
     }

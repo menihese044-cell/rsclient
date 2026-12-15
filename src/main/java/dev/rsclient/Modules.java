@@ -41,6 +41,11 @@ public final class Modules {
             new Toggle("coords", "Coordinates", "HUD", false),
             new Toggle("direction", "Direction HUD", "HUD", false),
             new Toggle("invhud", "Inventory HUD (27 slot)", "HUD", false),
+            // Performance
+            new Toggle("dropCull", "Drop Culling (item/XP jauh)", "Performance", true),
+            new Toggle("decorCull", "Decor Culling (frame/stand/lukisan)", "Performance", true),
+            new Toggle("menuFpsCap", "Menu FPS Cap", "Performance", true),
+            new Toggle("perfStats", "Perf Stats HUD (avg / 1% low)", "Performance", false),
             // Settings
             new Toggle("dynamicFps", "Dynamic FPS", "Settings", true),
             new Toggle("mainMenu", "Custom Main Menu (restart game)", "Settings", true),
@@ -48,6 +53,12 @@ public final class Modules {
     );
 
     public static final List<Slider> SLIDERS = List.of(
+            new Slider("perfProfile", "Performance Profile", "Performance", 0, 3, 1, true,
+                    new String[]{"Ultra Performance", "Balanced", "Visual Quality", "Custom"}),
+            new Slider("particleBudget", "Particle Budget (0=off)", "Performance", 0, 1000, 400, true, null),
+            new Slider("dropDist", "Drop Cull Distance", "Performance", 8, 64, 32, true, null),
+            new Slider("decorDist", "Decor Cull Distance", "Performance", 16, 96, 48, true, null),
+            new Slider("menuFps", "Menu FPS Cap value", "Performance", 15, 120, 60, true, null),
             new Slider("crosshairStyle", "Crosshair Style", "Combat", 0, 2, 0, true,
                     new String[]{"Cross", "Dot", "Circle"}),
             new Slider("crosshairColor", "Crosshair Color", "Combat", 0, 4, 1, true,
@@ -85,6 +96,7 @@ public final class Modules {
 
     public static double defValue(String id) {
         for (Slider s : SLIDERS) if (s.id().equals(id)) return s.def();
+        if (id.equals("perfApplied")) return 1; // = Balanced, supaya launch pertama nggak ngubah setelan video pemain
         return 0;
     }
 

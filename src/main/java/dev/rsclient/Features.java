@@ -1,6 +1,7 @@
 package dev.rsclient;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.option.SimpleOption;
@@ -28,8 +29,11 @@ public final class Features {
         dynamicFps(mc, cfg);
         particles(mc, cfg);
         weather(mc, cfg);
+        profileTick(mc, cfg);
+        ParticleFilter.newTick();
+        PerfStats.tick(mc);
 
-        if (tickCount % 10 == 0) ParticleFilter.refresh();
+        if (tickCount % 10 == 0) { ParticleFilter.refresh(); EntityCulling.refresh(); }
         if (++tickCount % 100 == 0) RsConfig.saveIfDirty();
     }
 
@@ -65,14 +69,21 @@ public final class Features {
         }
     }
 
-    /** Dynamic FPS = FPS diturunin pas window nggak fokus (alt-tab), balik normal pas fokus lagi. */
+    /**
+     * Dynamic FPS = FPS diturunin pas window nggak fokus (alt-tab) ATAU pas menu/pause kebuka (Menu FPS Cap),
+     * balik normal setelahnya. Nggak pernah NAIKIN FPS di atas setelan pemain.
+     */
     private static void dynamicFps(MinecraftClient mc, RsConfig cfg) {
         SimpleOption<Integer> fps = mc.options.getMaxFps();
-        boolean away = !mc.isWindowFocused();
-        if (cfg.on("dynamicFps") && away) {
+        Screen sc = mc.currentScreen;
+        boolean menu = sc != null && !(sc instanceof RsScreen) && !(sc instanceof HudEditorScreen);
+        int want = -1;
+        if (cfg.on("dynamicFps") && !mc.isWindowFocused()) want = (int) cfg.val("dynamicFpsLimit");
+        else if (cfg.on("menuFpsCap") && menu) want = (int) cfg.val("menuFps");
+        int cur = dynActive ? savedFps : fps.getValue();
+        if (want > 0 && want < cur) {
             if (!dynActive) { savedFps = fps.getValue(); dynActive = true; }
-            int t = (int) cfg.val("dynamicFpsLimit");
-            if (fps.getValue() != t) fps.setValue(t);
+            if (fps.getValue() != want) fps.setValue(want);
         } else if (dynActive) {
             fps.setValue(savedFps);
             dynActive = false;
@@ -106,6 +117,53 @@ public final class Features {
         if (mode == 0 || w == null) return;
         w.setRainGradient(mode == 1 ? 0f : 1f);
         w.setThunderGradient(mode == 3 ? 1f : 0f);
+    }
+
+    // ------------------------------------------------------------ Performance Profiles
+    // urutan: view, sim, entityScale, biomeBlend, mipmap, cloud(0 off/1 fast/2 fancy), graphics(0 fast/1 fancy),
+    //         shadows, cleanVisual, particleBudget, dropCull, dropDist, decorCull, decorDist, menuFps
+    private static final double[][] PRESETS = {
+            {8, 5, 0.5, 0, 2, 0, 0, 0, 2, 200, 1, 20, 1, 32, 30},   // Ultra Performance
+            {12, 8, 1.0, 1, 2, 1, 1, 1, 1, 400, 1, 32, 1, 48, 60},  // Balanced (default)
+            {16, 10, 1.5, 3, 4, 2, 1, 1, 0, 0, 0, 32, 0, 48, 60},   // Visual Quality
+    };
+
+    /** Profil cuma diterapkan saat pemain MENGGANTINYA (bukan tiap launch), biar setelan manual nggak ketimpa. */
+    private static void profileTick(MinecraftClient mc, RsConfig cfg) {
+        int p = (int) cfg.val("perfProfile");
+        int applied = (int) cfg.val("perfApplied");
+        if (p == applied) return;
+        cfg.setVal("perfApplied", p);
+        applyProfile(mc, p);
+    }
+
+    public static void applyProfile(MinecraftClient mc, int p) {
+        if (p < 0 || p >= PRESETS.length) return; // 3 = Custom: nggak ngubah apa-apa
+        double[] v = PRESETS[p];
+        var o = mc.options;
+        o.getViewDistance().setValue((int) v[0]);
+        o.getSimulationDistance().setValue((int) v[1]);
+        o.getEntityDistanceScaling().setValue(v[2]);
+        o.getBiomeBlendRadius().setValue((int) v[3]);
+        o.getMipmapLevels().setValue((int) v[4]);
+        setEnum(o.getCloudRenderMode(), (int) v[5]);
+        setEnum(o.getGraphicsMode(), (int) v[6]);
+        o.getEntityShadows().setValue(v[7] > 0);
+        RsConfig c = RsConfig.get();
+        c.setVal("cleanVisual", v[8]);
+        c.setVal("particleBudget", v[9]);
+        c.set("dropCull", v[10] > 0);
+        c.setVal("dropDist", v[11]);
+        c.set("decorCull", v[12] > 0);
+        c.setVal("decorDist", v[13]);
+        c.setVal("menuFps", v[14]);
+        o.write();
+    }
+
+    /** Set opsi enum tanpa nulis nama class-nya (nama beda-beda tiap versi). */
+    private static <E extends Enum<E>> void setEnum(SimpleOption<E> o, int idx) {
+        E[] all = o.getValue().getDeclaringClass().getEnumConstants();
+        o.setValue(all[Math.max(0, Math.min(all.length - 1, idx))]);
     }
 
     /** Tombol di GUI: setelan ringan buat PC kentang. */
