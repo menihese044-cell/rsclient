@@ -26,6 +26,8 @@ public final class PerfStats {
     private static final float[] BENCH = new float[60000];
     private static int benchN;
 
+    private static float avgFpsVal, low1Val;
+
     public static final String[] PROFILES = {"Ultra Performance", "Balanced", "Visual Quality", "Custom"};
 
     /** Dipanggil sekali per frame yang dirender (dari HUD). */
@@ -44,12 +46,15 @@ public final class PerfStats {
     }
 
     public static String[] lines() { return lines; }
+    public static boolean ready() { return filled >= 120; }
+    public static double avgFps() { return avgFpsVal; }
+    public static double low1Fps() { return low1Val; }
     public static boolean benching() { return benching; }
 
     public static void tick(MinecraftClient mc) {
         if (benching && System.nanoTime() >= benchEndNs) finish(mc);
         if (++tickN % 10 != 0) return;
-        if (!RsConfig.get().on("perfStats") && !benching) return;
+        if (!RsConfig.get().on("perfStats") && !benching && !RsConfig.get().on("adaptive")) return;
         int n = filled;
         if (n < 20) return;
         float[] a = Arrays.copyOf(FT, n);
@@ -59,12 +64,15 @@ public final class PerfStats {
         float avg = (float) (sum / n);
         float p99 = a[Math.min(n - 1, (int) (n * 0.99))];
         float worst = a[n - 1];
+        avgFpsVal = 1000f / avg;
+        low1Val = 1000f / p99;
         String extra = benching ? "BENCH " + Math.max(0, (benchEndNs - System.nanoTime()) / 1_000_000_000L) + "s" : "frame " + Math.round(avg * 10) / 10.0 + " ms";
-        lines = new String[]{
-                "AVG  " + Math.round(1000f / avg) + " fps",
-                "1%   " + Math.round(1000f / p99) + " fps",
-                "MIN  " + Math.round(1000f / worst) + " fps",
-                extra};
+        String l0 = "AVG  " + Math.round(1000f / avg) + " fps";
+        String l1 = "1%   " + Math.round(1000f / p99) + " fps";
+        String l2 = "MIN  " + Math.round(1000f / worst) + " fps";
+        lines = Adaptive.level > 0
+                ? new String[]{l0, l1, l2, extra, "ADAPT L" + Adaptive.level}
+                : new String[]{l0, l1, l2, extra};
     }
 
     public static void startBenchmark(MinecraftClient mc, int seconds) {
@@ -105,6 +113,7 @@ public final class PerfStats {
                 (int) c.val("cleanVisual"), (int) c.val("particleBudget"),
                 c.on("dropCull") ? "on" : "off", (int) c.val("dropDist"),
                 c.on("decorCull") ? "on" : "off", (int) c.val("decorDist"));
+        cfgLine += "\n" + SystemInfo.summary();
         try {
             Path f = FabricLoader.getInstance().getConfigDir().resolve("rsclient").resolve("benchmarks.txt");
             Files.createDirectories(f.getParent());

@@ -30,10 +30,14 @@ public final class Features {
         particles(mc, cfg);
         weather(mc, cfg);
         profileTick(mc, cfg);
+        visualSwaps(mc, cfg);
+        EntityCulling.tick();
+        BlockEntityCulling.tick();
+        Adaptive.tick(mc, cfg);
         ParticleFilter.newTick();
         PerfStats.tick(mc);
 
-        if (tickCount % 10 == 0) { ParticleFilter.refresh(); EntityCulling.refresh(); }
+        if (tickCount % 10 == 0) { ParticleFilter.refresh(); EntityCulling.refresh(); BlockEntityCulling.refresh(); }
         if (++tickCount % 100 == 0) RsConfig.saveIfDirty();
     }
 
@@ -121,11 +125,12 @@ public final class Features {
 
     // ------------------------------------------------------------ Performance Profiles
     // urutan: view, sim, entityScale, biomeBlend, mipmap, cloud(0 off/1 fast/2 fancy), graphics(0 fast/1 fancy),
-    //         shadows, cleanVisual, particleBudget, dropCull, dropDist, decorCull, decorDist, menuFps
+    //         shadows, cleanVisual, particleBudget, dropCull, dropDist, decorCull, decorDist, menuFps,
+    //         chunkBuilder(0 threaded/1 semi/2 blocking), noClouds, noShadows, occCull
     private static final double[][] PRESETS = {
-            {8, 5, 0.5, 0, 2, 0, 0, 0, 2, 200, 1, 20, 1, 32, 30},   // Ultra Performance
-            {12, 8, 1.0, 1, 2, 1, 1, 1, 1, 400, 1, 32, 1, 48, 60},  // Balanced (default)
-            {16, 10, 1.5, 3, 4, 2, 1, 1, 0, 0, 0, 32, 0, 48, 60},   // Visual Quality
+            {8, 5, 0.5, 0, 2, 0, 0, 0, 2, 200, 1, 20, 1, 32, 30, 0, 1, 1, 1},   // Ultra Performance
+            {12, 8, 1.0, 1, 2, 1, 1, 1, 1, 400, 1, 32, 1, 48, 60, 1, 0, 0, 1},  // Balanced (default)
+            {16, 10, 1.5, 3, 4, 2, 1, 1, 0, 0, 0, 32, 0, 48, 60, 2, 0, 0, 0},   // Visual Quality
     };
 
     /** Profil cuma diterapkan saat pemain MENGGANTINYA (bukan tiap launch), biar setelan manual nggak ketimpa. */
@@ -157,7 +162,38 @@ public final class Features {
         c.set("decorCull", v[12] > 0);
         c.setVal("decorDist", v[13]);
         c.setVal("menuFps", v[14]);
+        setEnum(o.getChunkBuilderMode(), (int) v[15]);
+        c.set("noClouds", v[16] > 0);
+        c.set("noShadows", v[17] > 0);
+        c.set("occCull", v[18] > 0);
         o.write();
+    }
+
+    // ------------------------------------------------------------ No Clouds / No Shadows (opsi video bawaan)
+    private static final class Swap { boolean applied; Object saved; }
+    private static final Swap CLOUDS = new Swap(), SHADOWS = new Swap(), AO = new Swap();
+
+    private static void visualSwaps(MinecraftClient mc, RsConfig cfg) {
+        swap(mc.options.getCloudRenderMode(), cfg.on("noClouds"), CLOUDS);
+        boolean ns = cfg.on("noShadows");
+        swap(mc.options.getEntityShadows(), ns, SHADOWS); // bayangan entity
+        swap(mc.options.getAo(), ns, AO);                  // smooth lighting (bayangan halus antar blok)
+    }
+
+    /** Matikan opsi (Boolean -> false, enum -> konstanta pertama = OFF), balikin ke nilai asli kalau dimatiin. */
+    @SuppressWarnings("unchecked")
+    private static <T> void swap(SimpleOption<T> o, boolean want, Swap s) {
+        if (want) {
+            if (!s.applied) { s.saved = o.getValue(); s.applied = true; }
+            T cur = o.getValue();
+            T off = cur;
+            if (cur instanceof Boolean) off = (T) Boolean.FALSE;
+            else if (cur instanceof Enum<?> en) off = (T) en.getDeclaringClass().getEnumConstants()[0];
+            if (!off.equals(cur)) o.setValue(off);
+        } else if (s.applied) {
+            o.setValue((T) s.saved);
+            s.applied = false;
+        }
     }
 
     /** Set opsi enum tanpa nulis nama class-nya (nama beda-beda tiap versi). */

@@ -81,6 +81,8 @@ public class RsScreen extends Screen {
                 rows.add(action("Reset HUD positions", c, HudLayout::resetPositions));
             }
             if (c.equals("Performance")) {
+                rows.add(action("System Doctor (cek GPU / RAM + saran)", c,
+                        () -> pending = () -> MinecraftClient.getInstance().setScreen(new SystemDoctorScreen(this))));
                 rows.add(action("Run 30s Benchmark (hasil ke file)", c, () -> pending = () -> {
                     MinecraftClient m = MinecraftClient.getInstance();
                     m.setScreen(null);
@@ -166,7 +168,7 @@ public class RsScreen extends Screen {
         Gfx.rrect(ctx, px + 12, py + 11, 20, 13, 3, accent);
         ctx.drawText(tr, "RS", px + 16, py + 14, 0xFF000000, false);
         ctx.drawText(tr, "CLIENT", px + 38, py + 14, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "v0.3.5", px + 14, py + ph - 16, 0xFF777777, false);
+        ctx.drawText(tr, "v0.3.7", px + 14, py + ph - 16, 0xFF777777, false);
 
         // search
         Gfx.rrect(ctx, cx, py + 8, cw, 18, 5, Gfx.argb(0x28, 0xFFFFFF));

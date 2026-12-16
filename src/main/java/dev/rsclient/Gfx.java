@@ -3,6 +3,9 @@ package dev.rsclient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Helper gambar 2D: kotak rounded, mix warna, potong teks. */
 public final class Gfx {
     public static void rrect(DrawContext c, int x, int y, int w, int h, int r, int color) {
@@ -34,6 +37,23 @@ public final class Gfx {
         if (tr.getWidth(s) <= maxW) return s;
         while (s.length() > 1 && tr.getWidth(s + "..") > maxW) s = s.substring(0, s.length() - 1);
         return s + "..";
+    }
+
+    /** Bungkus teks per kata biar muat di lebar maxW. */
+    public static List<String> wrap(TextRenderer tr, String s, int maxW) {
+        List<String> out = new ArrayList<>();
+        String indent = s.startsWith("   ") ? "     " : (s.startsWith("  ") ? "   " : "");
+        String cur = "";
+        for (String word : s.trim().split(" ")) {
+            String t = cur.isEmpty() ? word : cur + " " + word;
+            if (!cur.isEmpty() && tr.getWidth((out.isEmpty() ? "" : indent) + t) > maxW) {
+                out.add((out.isEmpty() ? "" : indent) + cur);
+                cur = word;
+            } else cur = t;
+        }
+        if (!cur.isEmpty()) out.add((out.isEmpty() ? (s.startsWith("  ") ? indent : "") : indent) + cur);
+        if (out.isEmpty()) out.add("");
+        return out;
     }
 
     public static boolean in(int mx, int my, int x, int y, int w, int h) {

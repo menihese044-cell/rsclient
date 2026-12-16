@@ -28,6 +28,8 @@ public final class ParticleFilter {
     public static void refresh() {
         RsConfig c = RsConfig.get();
         int mode = (int) c.val("cleanVisual"); // 0 Off, 1 Balanced, 2 Low, 3 Custom
+        int lv = Adaptive.level;
+        if (mode != 3 && lv > 0) mode = Math.max(mode, lv >= 3 ? 2 : (lv == 2 ? 1 : 0));
         boolean[] h = new boolean[COUNT];
         switch (mode) {
             case 1 -> { h[SMOKE] = true; h[FIRE] = true; h[BLOCK] = true; h[WATER] = true; h[WEATHER] = true; }
@@ -50,7 +52,9 @@ public final class ParticleFilter {
         for (boolean b : h) a |= b;
         hidden = h;
         any = a;
-        budget = (int) c.val("particleBudget");
+        int b = (int) c.val("particleBudget");
+        if (lv > 0) { int cap = lv == 1 ? 250 : (lv == 2 ? 120 : 60); b = b <= 0 ? cap : Math.min(b, cap); }
+        budget = b;
     }
 
     /** Reset hitungan partikel per tick (dipanggil dari tick). */
