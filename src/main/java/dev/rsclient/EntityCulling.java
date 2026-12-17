@@ -107,7 +107,7 @@ public final class EntityCulling {
     }
 
     private static boolean occluded(Entity e, double cx, double cy, double cz, double dsq) {
-        if (dsq < occMinSq) return false;                              // dekat: selalu digambar
+        if (dsq < occMinSq || CullBudget.fast()) return false;                              // dekat: selalu digambar
         if (e instanceof PlayerEntity && !occPlayers) return false;    // pemain: selalu digambar (aman buat PvP)
         if (e.isGlowing() || e.getWidth() > 3.0f || e.getHeight() > 4.0f) return false; // glowing / bos besar
         int[] st = OCC.get(e.getId());

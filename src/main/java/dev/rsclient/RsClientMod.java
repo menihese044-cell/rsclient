@@ -44,6 +44,6 @@ public class RsClientMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(Companion::tick);
         ClientTickEvents.END_CLIENT_TICK.register(TimeChanger::tick);
 
-        LOG.info("RS Client 0.3.9 loaded. Tekan F9!");
+        LOG.info("RS Client 0.3.11 loaded. Tekan F9!");
     }
 }

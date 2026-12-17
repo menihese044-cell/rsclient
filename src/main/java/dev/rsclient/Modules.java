@@ -52,6 +52,8 @@ public final class Modules {
             new Toggle("companion", "Companion avatar (klik = chat)", "HUD", true),
             new Toggle("companionDanger", "Companion danger alert", "HUD", true),
             new Toggle("companionLoot", "Companion loot log", "HUD", true),
+            new Toggle("companionWaypoint", "Companion waypoint desa (yang udah ke-load)", "HUD", true),
+            new Toggle("companionVoice", "AI bicara pakai suara (opt-in, default OFF)", "HUD", false),
             // Performance
             new Toggle("adaptive", "Adaptive Performance (auto saat FPS anjlok)", "Performance", true),
             new Toggle("entLimiter", "Entity Limiter (batas mob sejenis digambar)", "Performance", true),

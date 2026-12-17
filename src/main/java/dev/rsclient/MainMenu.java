@@ -96,7 +96,7 @@ public final class MainMenu {
         Gfx.rrect(ctx, cx0 + 12, cy0 + 1, cw - 24, 2, 1, Gfx.argb(0xB0, hi));
 
         ctx.drawText(tr, Text.literal("RS CLIENT").formatted(Formatting.BOLD), 22, top + 6, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "Beta 0.3.9", 22, top + 18, hi, false);
+        ctx.drawText(tr, "Beta 0.3.11", 22, top + 18, hi, false);
 
         for (int i = 0; i < 4; i++) {
             ClickableWidget b = BTNS.get(i);

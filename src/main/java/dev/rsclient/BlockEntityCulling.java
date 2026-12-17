@@ -66,7 +66,7 @@ public final class BlockEntityCulling {
         double dx = p.getX() + 0.5 - cx, dy = p.getY() + 0.5 - cy, dz = p.getZ() + 0.5 - cz;
         double dsq = dx * dx + dy * dy + dz * dz;
         if (dsq > distSq) return true;
-        if (!occ || dsq < occMinSq) return false;
+        if (!occ || dsq < occMinSq || CullBudget.fast()) return false;
 
         long key = p.asLong();
         int[] st = CACHE.get(key);
