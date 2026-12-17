@@ -36,8 +36,8 @@ public final class Voice {
                 pb = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
                         "Add-Type -AssemblyName System.Speech; "
                         + "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-                        + "try { $s.SelectVoiceByHints('NotSet', 0, 0, [System.Globalization.CultureInfo]'id-ID') } catch { }; "
-                        + "$s.Rate = 1; $s.Speak($env:RS_SAY)");
+                        + "try { $s.SelectVoiceByHints('NotSet', 0, 0, [System.Globalization.CultureInfo]'id-ID') } catch { try { $s.SelectVoiceByHints('NotSet', 0, 0, [System.Globalization.CultureInfo]'ms-MY') } catch { } }; "
+                        + "$s.Rate = 0; $s.Speak($env:RS_SAY)");
                 pb.environment().put("RS_SAY", text); // teks lewat env var, bukan lewat command line
             } else if (os.contains("mac")) {
                 pb = new ProcessBuilder("say", text);

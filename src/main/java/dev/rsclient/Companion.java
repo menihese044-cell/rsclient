@@ -482,7 +482,8 @@ public final class Companion {
     public static String answer(String raw) {
         String core = answerCore(raw);
         if (core.isEmpty() || isSerious(core) || isJoke(core)) return core;
-        return core + "\n" + pickJoke();
+        core = RND.nextInt(100) < 35 ? pick(INTERJ) + " " + core : core;
+        return core + "\n" + situationJoke();
     }
 
     private static boolean isSerious(String s) {
@@ -503,13 +504,13 @@ public final class Companion {
         if (has(q, "semua", "seluruh") && has(q, "desa", "village", "struktur", "structure", "stronghold", "benteng", "kota kuno", "ancient", "mob"))
             return "Nggak bisa, bro. Data dunia yang belum pernah ke-load nggak dikirim ke client, dan lu juga nggak mau gua bongkar area yang belum keliatan. Jadi gua cuma nunjukin yang pernah lu liat.";
         if (has(q, "halo", "hai", "hei", "hello", "pagi", "siang", "sore", "malam"))
-            return pick("Halo bro! Mau nanya apa?", "Hei! Gua siap bantu. Ada yang mau dicari?", "Yoi! Ada yang bisa gua bantu?");
+            return pick("Halo bro! Mau nanya apa?", "Hei, lagi nyari apa?", "Yoi, mau ngapain nih?");
         if (has(q, "makasih", "terima kasih", "thanks", "thank you", "thx"))
-            return pick("Sama-sama, bro!", "Santai aja, kapan pun.", "Siap, gua selalu di sini.");
+            return pick("Sama-sama, bro!", "Santai aja, kapan pun.", "Hehe, sama-sama.");
         if (has(q, "siapa lu", "lu siapa", "kamu siapa", "nama lu", "nama kamu"))
             return "Gua RS Companion, temen jalan lu di dunia Minecraft. Gua ngobrol lewat chat, dan bisa ngomong pakai suara kalau lu nyalain.";
         if (has(q, "apa kabar", "gimana kabar", "lagi ngapain", "ngapain"))
-            return pick("Gua baik, lagi jagain lu. Ada yang mau dicari?", "Lagi nungguin lu nanya sesuatu. Apa nih?");
+            return pick("Santai sih, lu sendiri lagi ngapain?", "Lagi mikirin tips building. Lu mau nanya apa?");
         if (has(q, "lucu", "bercanda", "joke", "becanda"))
             return pickJoke();
         if (has(q, "bosen", "gabut"))
@@ -550,8 +551,7 @@ public final class Companion {
         if (has(q, "capek", "cape", "lelah")) return pick(TIRED);
         if (has(q, "laper", "lapar", "makan")) return pick(FOOD);
         if (has(q, "ngobrol", "curhat", "temen")) return pick(CHECKINS);
-        return pick("Hmm, gua belum nangkep itu. Coba ketik help biar tau apa yang gua ngerti.",
-                "Gua kurang paham, bro. Coba tanya desa, biome, loot, atau bahaya.");
+        return "waduh gua gatau maksud lu apa. Tapi " + nearbyThing(mc) + " di sebelah lu kayaknya lebih ngerti.";
     }
 
     private static String voiceCmd(String q) {
@@ -578,8 +578,7 @@ public final class Companion {
         double px = mc.player.getX(), pz = mc.player.getZ();
         Village v = nearestVillage(px, pz, Double.POSITIVE_INFINITY);
         if (v == null) {
-            return pick("Belum ada desa yang pernah lu liat. Jalan dulu ke dataran atau gurun, nanti desanya gua catet begitu kelihatan.",
-                    "Gua belum punya catatan desa, bro. Coba jalan ke plains atau desert dulu.");
+            return "waduh gua gatau desanya di mana, belum ada yang pernah lu liat. Tapi " + nearbyThing(mc) + " di sebelah lu kayaknya tau.";
         }
         setWaypoint(v.x, v.z, "Desa");
         long mins = (System.currentTimeMillis() - v.seen) / 60000L;
@@ -609,7 +608,7 @@ public final class Companion {
             double d = dx * dx + dz * dz;
             if (d < best) { best = d; bestKey = en.getKey(); }
         }
-        if (hits == 0) return "Belum ada chest yang lu buka berisi " + term + ". Gua cuma nyatet chest yang lu buka sendiri.";
+        if (hits == 0) return "waduh gua gatau " + term + " ada di chest mana. Gua cuma nyatet chest yang lu buka sendiri. Tapi " + nearbyThing(mc) + " di sebelah lu kayaknya lebih tau.";
         if (bestKey == null) return "Ada " + hits + " catatan " + term + ", tapi lokasinya nggak kebaca.";
         BlockPos target = parsePos(bestKey);
         setWaypoint(target.getX() + 0.5, target.getZ() + 0.5, "Chest");
@@ -763,6 +762,8 @@ public final class Companion {
             "Kenapa pohon suka berdiri? Soalnya nggak ada yang bisa ngajak dia duduk."
     };
 
+    private static final String[] INTERJ = {"Hmm,", "Eh,", "Wkwk,", "Oke,", "Nah,", "Sip,"};
+
     private static String pickJoke() {
         String j = pick(JOKES);
         while (j.equals(lastJoke) && JOKES.length > 1) j = pick(JOKES);
@@ -794,7 +795,41 @@ public final class Companion {
             case 4 -> core = biomeTip(mc);
             default -> core = pick(CHECKINS);
         }
-        return core + "\n" + pickJoke();
+        return core + "\n" + situationJoke();
+    }
+
+    /** Benda terdekat di sekitar pemain (mob, hewan, atau entity lain). Dipakai buat jawaban "gua gatau, tapi ... di sebelah lu". */
+    private static String nearbyThing(MinecraftClient mc) {
+        if (mc.player == null || mc.world == null) return "angin";
+        double px = mc.player.getX(), py = mc.player.getY(), pz = mc.player.getZ();
+        String best = null;
+        double bd = 144; // 12 blok
+        for (Entity e : mc.world.getEntities()) {
+            if (e == mc.player) continue;
+            double d = e.squaredDistanceTo(px, py, pz);
+            if (d < bd) { bd = d; best = e.getName().getString(); }
+        }
+        return best != null ? best : pick("angin", "tanah", "batu");
+    }
+
+    /** Joke yang nyambung sama kondisi game sekarang: ketinggian, item di tangan, mob di sebelah, HP, biome. */
+    private static String situationJoke() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null) return pickJoke();
+        List<String> opts = new ArrayList<>();
+        String thing = nearbyThing(mc);
+        ItemStack hand = mc.player.getMainHandStack();
+        if (mc.player.getY() < 50) opts.add("Di bawah tanah gini, jangan teriak ya. Nanti semua mob denger, terus mereka dateng bawa temennya.");
+        if (!hand.isEmpty()) opts.add(hand.getName().getString() + " di tangan lu. Semoga bukan cuma buat pajangan.");
+        opts.add("Waduh, " + thing + " di sebelah lu kayaknya lagi nungguin lu ngomong duluan.");
+        if (mc.player.getHealth() >= mc.player.getMaxHealth()) opts.add("HP lu penuh. Yang rusak cuma rencana lu, kan?");
+        String path = mc.world.getBiome(mc.player.getBlockPos()).getKey().map(k -> k.getValue().getPath()).orElse("");
+        if (path.equals("plains")) opts.add("Plains setenang ini biasanya diikutin sesuatu. Hati-hati.");
+        if (path.equals("deep_dark")) opts.add("Deep Dark? Lu nyari masalah ya. Jangan bilang gua nggak ngingetin.");
+        String j = opts.get(RND.nextInt(opts.size()));
+        if (j.equals(lastJoke) && opts.size() > 1) j = opts.get(RND.nextInt(opts.size()));
+        lastJoke = j;
+        return j;
     }
 
     private Companion() {}
