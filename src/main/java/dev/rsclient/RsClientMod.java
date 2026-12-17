@@ -32,6 +32,7 @@ public class RsClientMod implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.of(ID, "hud"), RsHud::render);
         HudElementRegistry.addLast(Identifier.of(ID, "combat"), Combat::render);
+        HudElementRegistry.addLast(Identifier.of(ID, "companion"), Companion::render);
         // Crosshair vanilla diganti kalau Custom Crosshair ON, kalau OFF tetap vanilla.
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (ctx, tc) -> {
             if (RsConfig.get().on("crosshair")) Combat.renderCrosshair(ctx);
@@ -40,7 +41,9 @@ public class RsClientMod implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(Features::tick);
         ClientTickEvents.END_CLIENT_TICK.register(Combat::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Companion::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(TimeChanger::tick);
 
-        LOG.info("RS Client 0.3.8 loaded. Tekan F9!");
+        LOG.info("RS Client 0.3.9 loaded. Tekan F9!");
     }
 }

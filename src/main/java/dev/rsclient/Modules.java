@@ -49,6 +49,9 @@ public final class Modules {
             new Toggle("coords", "Coordinates", "HUD", false),
             new Toggle("direction", "Direction HUD", "HUD", false),
             new Toggle("invhud", "Inventory HUD (27 slot)", "HUD", false),
+            new Toggle("companion", "Companion avatar (klik = chat)", "HUD", true),
+            new Toggle("companionDanger", "Companion danger alert", "HUD", true),
+            new Toggle("companionLoot", "Companion loot log", "HUD", true),
             // Performance
             new Toggle("adaptive", "Adaptive Performance (auto saat FPS anjlok)", "Performance", true),
             new Toggle("entLimiter", "Entity Limiter (batas mob sejenis digambar)", "Performance", true),
@@ -85,6 +88,8 @@ public final class Modules {
                     new String[]{"Off", "Balanced", "Low (max FPS)", "Custom"}),
             new Slider("weather", "Weather Changer", "Visuals", 0, 3, 0, true,
                     new String[]{"Default", "Clear", "Rain", "Thunder"}),
+            new Slider("timeMode", "Time Changer", "Visuals", 0, 5, 0, true,
+                    new String[]{"Default", "Day", "Noon", "Sunset", "Night", "Cycle"}),
             // HUD
             new Slider("hudOpacity", "HUD Opacity %", "HUD", 0, 100, 45, true, null),
             new Slider("hudScale", "HUD Size %", "HUD", 50, 200, 100, true, null),
@@ -93,6 +98,7 @@ public final class Modules {
             new Slider("hudTextColor", "HUD Text Color", "HUD", 0, 2, 0, true,
                     new String[]{"White", "Light Gray", "Accent"}),
             new Slider("durabilityPct", "Warn below %", "HUD", 5, 50, 10, true, null),
+            new Slider("companionScale", "Companion size %", "HUD", 50, 150, 100, true, null),
             // Performance
             new Slider("perfProfile", "Performance Profile", "Performance", 0, 3, 1, true,
                     new String[]{"Ultra Performance", "Balanced", "Visual Quality", "Custom"}),
