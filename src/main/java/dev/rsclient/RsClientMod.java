@@ -18,6 +18,7 @@ public class RsClientMod implements ClientModInitializer {
 
     public static KeyBinding openGui;
     public static KeyBinding zoomKey;
+    public static KeyBinding companionKey;
 
     @Override
     public void onInitializeClient() {
@@ -27,6 +28,8 @@ public class RsClientMod implements ClientModInitializer {
         KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of(ID, "main"));
         openGui = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.rsclient.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F9, cat));
+        companionKey = KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.rsclient.companion", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
         zoomKey = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.rsclient.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, cat));
 
@@ -44,6 +47,6 @@ public class RsClientMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(Companion::tick);
         ClientTickEvents.END_CLIENT_TICK.register(TimeChanger::tick);
 
-        LOG.info("RS Client 0.3.11 loaded. Tekan F9!");
+        LOG.info("RS Client 0.3.13 loaded. Tekan F9!");
     }
 }

@@ -1,5 +1,6 @@
 {
   "key.rsclient.gui": "Open RS Client menu",
   "key.rsclient.zoom": "Zoom (hold)",
+  "key.rsclient.companion": "Open AI Companion chat",
   "key.category.rsclient.main": "RS Client"
 }

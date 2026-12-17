@@ -28,8 +28,8 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * RS Companion (offline): avatar, danger alert, memori desa, waypoint, cari item di chest yang pernah dibuka,
- * loot log, chat lokal, dan suara opsional. Cuma pakai data yang pernah dimuat client.
+ * RS Companion (offline): avatar robot animasi, danger alert, memori desa, waypoint, cari item di chest yang
+ * pernah dibuka, loot log, chat lokal yang disimpan, dan suara opsional. Cuma pakai data yang pernah dimuat client.
  */
 public final class Companion {
     private static final Random RND = new Random();
@@ -40,6 +40,7 @@ public final class Companion {
 
     private static final int MAX_VILLAGES = 200;
     private static final double MERGE_DIST = 48;
+    private static final int CHAT_MAX = 80;
 
     /** Desa yang pernah kelihatan (villager pernah kemuat). Disimpan ke config biar nggak hilang. */
     private static final class Village {
@@ -48,6 +49,9 @@ public final class Companion {
     }
     private static final List<Village> VILLAGES = new ArrayList<>();
     private static boolean dataLoaded, villagesDirty;
+
+    private static final List<String> CHAT = new ArrayList<>();
+    private static boolean chatLoaded;
 
     private static final Map<String, String> LOOT = new LinkedHashMap<>();
     private static final Map<String, Integer> pending = new LinkedHashMap<>();
@@ -66,11 +70,18 @@ public final class Companion {
     private static double wpX, wpZ;
     private static String wpName = "Desa";
 
-    /** Companion ngomong: bubble di samping avatar + (kalau dinyalain) suara. */
+    // ---- animasi avatar ----
+    private static int animType = -1;          // -1 = nggak ada animasi
+    private static long animStart;
+    private static final long ANIM_MS = 900;
+    private static long nextIdle, nextBlink, blinkUntil;
+
+    /** Companion ngomong: bubble di samping avatar + animasi + (kalau dinyalain) suara. */
     public static void say(String text) {
         String t = text == null ? "" : text;
         bubble = t.replace("\n", " | ");
         speakUntil = System.currentTimeMillis() + 6000;
+        playAnim();
         if (RsConfig.get().on("companionVoice")) Voice.speak(t);
     }
 
@@ -86,7 +97,8 @@ public final class Companion {
         }
         RsConfig cfg = RsConfig.get();
         if (!dataLoaded) loadData();
-        if (openRequest) {
+        boolean keyPressed = RsClientMod.companionKey != null && RsClientMod.companionKey.wasPressed();
+        if (openRequest || (keyPressed && mc.currentScreen == null)) {
             openRequest = false;
             if (mc.currentScreen == null) mc.setScreen(new CompanionChatScreen(null));
         }
@@ -96,6 +108,7 @@ public final class Companion {
         if (tickN % 40 == 0) scanVillages(mc, cfg);
         if (tickN % 10 == 0) checkArrival(mc, cfg);
         if (villagesDirty && tickN % 200 == 0) saveVillages();
+        maybeChatty(mc, cfg);
         trackLoot(mc, cfg);
     }
 
@@ -197,6 +210,35 @@ public final class Companion {
         } catch (Exception ignored) { }
     }
 
+    // ------------------------------------------------------------ riwayat chat (disimpan)
+    /** Riwayat chat. Pertama kali dipanggil, dimuat dari config/rsclient/chat.txt. */
+    public static List<String> chatLog() {
+        if (!chatLoaded) {
+            chatLoaded = true;
+            try {
+                Path f = dataDir().resolve("chat.txt");
+                if (Files.exists(f)) {
+                    for (String l : Files.readAllLines(f)) {
+                        if (!l.isBlank()) CHAT.add(l);
+                    }
+                }
+            } catch (Exception ignored) { }
+        }
+        return CHAT;
+    }
+
+    /** Nambah satu baris chat dan langsung disimpan ke file. */
+    public static void addChat(String line) {
+        chatLog();
+        CHAT.add(line);
+        while (CHAT.size() > CHAT_MAX) CHAT.remove(0);
+        try {
+            Path f = dataDir().resolve("chat.txt");
+            Files.createDirectories(f.getParent());
+            Files.writeString(f, String.join("\n", CHAT) + "\n");
+        } catch (IOException ignored) { }
+    }
+
     // ------------------------------------------------------------ waypoint
     private static void setWaypoint(double x, double z, String name) {
         wpX = x;
@@ -286,6 +328,88 @@ public final class Companion {
         } catch (IOException ignored) { }
     }
 
+    // ------------------------------------------------------------ animasi avatar
+    /** Animasi acak: bounce, wiggle, nod, atau hop. */
+    public static void playAnim() {
+        animType = RND.nextInt(4);
+        animStart = System.currentTimeMillis();
+    }
+
+    /** Animasi idle acak tiap 8 sampai 20 detik, plus kedip acak tiap 2.5 sampai 5 detik. */
+    private static void updateAnimState(long now) {
+        if (nextIdle == 0) nextIdle = now + 8000 + RND.nextInt(12000);
+        if (now >= nextIdle) {
+            playAnim();
+            nextIdle = now + 8000 + RND.nextInt(12000);
+        }
+        if (nextBlink == 0) nextBlink = now + 2500 + RND.nextInt(2500);
+        if (now >= nextBlink) {
+            blinkUntil = now + 140;
+            nextBlink = now + 2500 + RND.nextInt(2500);
+        }
+    }
+
+    /** Offset {dx, dy} avatar: bob idle + animasi yang lagi jalan. */
+    private static float[] animOffset(int s, long now) {
+        float dx = 0;
+        float dy = (float) (Math.sin(now / 600.0) * 1.5);
+        if (animType >= 0 && now - animStart < ANIM_MS) {
+            double t = (now - animStart) / (double) ANIM_MS;
+            double env = Math.sin(t * Math.PI);
+            switch (animType) {
+                case 0 -> dy += -Math.abs(Math.sin(t * Math.PI * 3)) * s * 0.18 * env;
+                case 1 -> dx += Math.sin(t * Math.PI * 6) * s * 0.10 * env;
+                case 2 -> dy += Math.sin(t * Math.PI * 4) * s * 0.07;
+                default -> dy += -Math.sin(t * Math.PI) * s * 0.30;
+            }
+        }
+        return new float[]{dx, dy};
+    }
+
+    /** Gambar avatar robot di posisi x,y ukuran s. Dipakai di HUD dan di layar chat. */
+    public static void drawAvatarAt(DrawContext ctx, int x, int y, int s, boolean listening, boolean speaking) {
+        long now = System.currentTimeMillis();
+        updateAnimState(now);
+        float[] off = animOffset(s, now);
+        int ax = x + Math.round(off[0]), ay = y + Math.round(off[1]);
+        int accent = HudStyle.accent;
+        int cx = ax + s / 2;
+
+        // antena + ujungnya yang berkedip
+        int aw = Math.max(2, s / 14), ah = Math.max(3, s / 5);
+        ctx.fill(cx - aw / 2, ay - ah, cx - aw / 2 + aw, ay + 1, 0xFFB8B8C8);
+        int tip = Math.max(3, s / 9);
+        int tipCol = listening ? accent : (speaking ? 0xFFFF80C0 : 0xFFFFFFFF);
+        ctx.fill(cx - tip / 2, ay - ah - tip + 1, cx - tip / 2 + tip, ay - ah + 1, tipCol);
+
+        // kepala
+        int r = Math.max(4, s / 4);
+        Gfx.rrect(ctx, ax, ay, s, s, r, accent);
+        Gfx.rrect(ctx, ax + 2, ay + 2, s - 4, s - 4, Math.max(3, r - 2), 0xF0080810);
+
+        // mata (kedip = tipis)
+        int e = Math.max(3, s / 6);
+        int ey = ay + s * 2 / 5;
+        int eyeCol = listening ? accent : 0xFFFFFFFF;
+        boolean blink = now < blinkUntil;
+        int eh = blink ? 1 : e;
+        int eyTop = ey + (e - eh) / 2;
+        int ex1 = ax + s / 4 - e / 2, ex2 = ax + s - s / 4 - e / 2;
+        ctx.fill(ex1, eyTop, ex1 + e, eyTop + eh, eyeCol);
+        ctx.fill(ex2, eyTop, ex2 + e, eyTop + eh, eyeCol);
+
+        // pipi
+        int ck = Math.max(2, s / 9), cy = ey + e + 2;
+        ctx.fill(ax + s / 7, cy, ax + s / 7 + ck, cy + ck, 0x80FF80C0);
+        ctx.fill(ax + s - s / 7 - ck, cy, ax + s - s / 7, cy + ck, 0x80FF80C0);
+
+        // mulut (kebuka-tutup pas ngomong)
+        int mw = s / 3, mx0 = ax + (s - mw) / 2, my0 = ay + s * 3 / 4 - 2;
+        int mh = 2;
+        if (speaking) mh = 2 + (int) (Math.abs(Math.sin(now / 110.0)) * (s / 6.0));
+        ctx.fill(mx0, my0, mx0 + mw, my0 + mh, 0xFFFFFFFF);
+    }
+
     // ------------------------------------------------------------ render (HUD)
     public static void render(DrawContext ctx, RenderTickCounter tc) {
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -321,28 +445,11 @@ public final class Companion {
         int x = sw - s - 8, y = 8;
         boolean listening = mc.currentScreen instanceof CompanionChatScreen;
         boolean speaking = Voice.isSpeaking() || System.currentTimeMillis() < speakUntil;
-        drawAvatar(ctx, x, y, s, listening, speaking);
+        drawAvatarAt(ctx, x, y, s, listening, speaking);
         String status = listening ? "Listening" : (speaking ? "Speaking" : "Idle");
         ctx.drawText(tr, status, x + s - tr.getWidth(status), y + s + 3, HudStyle.accent, true);
         if (speaking && !bubble.isEmpty()) drawBubble(ctx, tr, x, y);
         pollClick(mc, x, y, s);
-    }
-
-    private static void drawAvatar(DrawContext ctx, int x, int y, int s, boolean listening, boolean speaking) {
-        int accent = HudStyle.accent;
-        int r = Math.max(3, s / 6);
-        Gfx.rrect(ctx, x, y, s, s, r, accent);
-        Gfx.rrect(ctx, x + 2, y + 2, s - 4, s - 4, Math.max(2, r - 2), 0xF0080810);
-        int e = Math.max(2, s / 7);
-        int ey = y + s * 2 / 5;
-        int eyeCol = listening ? accent : 0xFFFFFFFF;
-        int ex1 = x + s / 4 - e / 2, ex2 = x + s - s / 4 - e / 2;
-        ctx.fill(ex1, ey, ex1 + e, ey + e, eyeCol);
-        ctx.fill(ex2, ey, ex2 + e, ey + e, eyeCol);
-        int mw = s / 2, mx0 = x + (s - mw) / 2, my0 = y + s * 2 / 3;
-        int mh = 2;
-        if (speaking) mh = 2 + (int) (Math.abs(Math.sin(System.currentTimeMillis() / 120.0)) * (s / 5.0));
-        ctx.fill(mx0, my0, mx0 + mw, my0 + mh, 0xFFFFFFFF);
     }
 
     private static void drawBubble(DrawContext ctx, TextRenderer tr, int x, int y) {
@@ -371,7 +478,24 @@ public final class Companion {
     }
 
     // ------------------------------------------------------------ jawaban offline
+    /** Semua jawaban dapet satu joke di bawahnya, kecuali jawaban serius (peringatan HP, bahaya, larangan). */
     public static String answer(String raw) {
+        String core = answerCore(raw);
+        if (core.isEmpty() || isSerious(core) || isJoke(core)) return core;
+        return core + "\n" + pickJoke();
+    }
+
+    private static boolean isSerious(String s) {
+        return s.startsWith("Nggak bisa") || s.contains("tipis bro")
+                || (s.startsWith("Ada ") && s.contains(" blok. "));
+    }
+
+    private static boolean isJoke(String s) {
+        for (String j : JOKES) if (j.equals(s)) return true;
+        return false;
+    }
+
+    private static String answerCore(String raw) {
         String q = raw == null ? "" : raw.toLowerCase(Locale.ROOT).trim();
         if (q.isEmpty()) return "";
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -387,7 +511,7 @@ public final class Companion {
         if (has(q, "apa kabar", "gimana kabar", "lagi ngapain", "ngapain"))
             return pick("Gua baik, lagi jagain lu. Ada yang mau dicari?", "Lagi nungguin lu nanya sesuatu. Apa nih?");
         if (has(q, "lucu", "bercanda", "joke", "becanda"))
-            return pick("Creeper itu temen yang baik, cuma suka pergi tiba-tiba. Boom!", "Kenapa Warden nggak pernah dengerin orang? Soalnya dia lebih suka ngerasain getaran.");
+            return pickJoke();
         if (has(q, "bosen", "gabut"))
             return "Mau gua cariin desa? Atau cek bahaya di sekitar lu? Kalau mau ketawa, ketik joke.";
         if (has(q, "suara", "voice", "bicara"))
@@ -419,6 +543,13 @@ public final class Companion {
         if (has(q, "bahaya", "danger", "alert", "aman")) return dangerText();
         if (has(q, "loot", "chest", "isi", "barang")) return lootText();
         if (has(q, "help", "bantuan", "bisa apa", "menu")) return helpText();
+        if (has(q, "build", "bangun", "rumah", "tips")) return pick(BUILD_TIPS);
+        if (has(q, "dekor", "hias")) return pick(DECOR_TIPS);
+        if (has(q, "tantangan", "challenge", "misi")) return pick(CHALLENGES);
+        if (has(q, "fakta", "fact")) return pick(FACTS);
+        if (has(q, "capek", "cape", "lelah")) return pick(TIRED);
+        if (has(q, "laper", "lapar", "makan")) return pick(FOOD);
+        if (has(q, "ngobrol", "curhat", "temen")) return pick(CHECKINS);
         return pick("Hmm, gua belum nangkep itu. Coba ketik help biar tau apa yang gua ngerti.",
                 "Gua kurang paham, bro. Coba tanya desa, biome, loot, atau bahaya.");
     }
@@ -560,6 +691,110 @@ public final class Companion {
     private static boolean has(String q, String... keys) {
         for (String k : keys) if (q.contains(k)) return true;
         return false;
+    }
+
+    // ------------------------------------------------------------ AI ngajak ngobrol duluan + joke
+    private static long nextChatty;
+    private static String lastJoke = "";
+
+    private static final String[] BUILD_TIPS = {
+            "Tips building: pakai dua atau tiga jenis blok di dinding, misalnya stone bricks sama mossy stone bricks, biar nggak datar.",
+            "Tips building: atap yang dibikin bertangga keluar satu blok keliatan jauh lebih rapi dari atap kotak.",
+            "Tips building: bikin jendela di tiap sisi rumah, dan tambah detail pakai trapdoor atau iron bars.",
+            "Tips building: mulai dari fondasi dulu. Pondasi yang rapi bikin hasil akhirnya keliatan profesional.",
+            "Tips building: ukur simetrinya dulu pakai blok pembantu, biar bangunannya nggak miring."
+    };
+
+    private static final String[] DECOR_TIPS = {
+            "Tips dekor: taruh lantern gantung di langit-langit, jadi ada cahaya tanpa kelihatan berantakan.",
+            "Tips dekor: tanam bunga dan semak di sudut halaman, biar tempatnya terasa hidup.",
+            "Tips dekor: pakai flower pot buat nyimpen tanaman kecil di dalam rumah.",
+            "Tips dekor: pasang rak buku atau item frame biar dindingnya nggak kosong.",
+            "Tips dekor: karpet di lantai kayu bikin ruangan langsung kerasa lebih hangat."
+    };
+
+    private static final String[] CHALLENGES = {
+            "Tantangan hari ini: bangun rumah kecil 5x5 yang cuma pakai tiga jenis blok.",
+            "Tantangan hari ini: cari satu biome baru dan catet satu hal menarik di sana.",
+            "Tantangan hari ini: bikin tempat penyimpanan yang rapi, lalu kasih label pakai sign.",
+            "Tantangan hari ini: jalan kaki ke desa terdekat tanpa pakai kendaraan.",
+            "Tantangan hari ini: bikin kebun kecil dari bibit yang lu dapetin sendiri."
+    };
+
+    private static final String[] FACTS = {
+            "Fakta: kucing dan ocelot bisa bikin Creeper kabur.",
+            "Fakta: Enderman bakal marah kalau lu natap matanya lama-lama.",
+            "Fakta: Ghast nembak fireball, jadi blok yang keras bisa nahan serangannya.",
+            "Fakta: Iron Golem bakal nyerang mob hostile yang deket desa."
+    };
+
+    private static final String[] CHECKINS = {
+            "Gimana harian lu, bro? Udah makan belum?",
+            "Lagi main santai atau lagi ngebut nyari sesuatu?",
+            "Jangan lupa istirahat ya. Mata lu juga perlu libur."
+    };
+
+    private static final String[] TIRED = {
+            "Capek ya? Istirahat bentar, minum air, terus lanjut lagi.",
+            "Santai aja, bro. Nggak harus cepet, yang penting seru."
+    };
+
+    private static final String[] FOOD = {
+            "Kalau laper, makan roti atau steak dulu. Lapar bikin lu gampang panik pas ada mob.",
+            "Simpen makanan di hotbar biar gampang dimakan pas lagi di tengah fight."
+    };
+
+    private static final String[] JOKES = {
+            "Kenapa Creeper nggak pernah ngajak nongkrong? Soalnya dia selalu meledak di tengah obrolan.",
+            "Enderman suka sendirian. Mungkin dia cuma nggak suka diliatin terus.",
+            "Skeleton nggak pernah takut. Ya iyalah, dia udah nggak punya apa-apa buat ditakutin.",
+            "Gua nggak punya perut, jadi gua nggak pernah laper. Tapi kayaknya gua ngiler liat roti.",
+            "Diamond itu kayak mantan: dicari-cari terus, tapi susah ditemuin.",
+            "Pickaxe lu itu kayak motivasi: kepake terus, lama-lama abis juga.",
+            "Villager dagang terus, soalnya mereka udah kapok nggak dapet emerald.",
+            "Creeper kalau dipeluk ya meledak. Hubungan toksik, terdeteksi.",
+            "Warden itu tetangga yang nggak suka berisik. Jangan teriak di deket dia.",
+            "Lava itu panas, tapi lebih panas lagi kalau lu lupa bawa water bucket.",
+            "Ada yang bilang dia nggak pernah mati di Minecraft. Itu bukan pemain, itu legenda.",
+            "Gua udah berusaha nggak lucu, tapi kayaknya gagal lagi.",
+            "Kubus itu hidupnya lurus-lurus aja, makanya dia nggak pernah stres.",
+            "Kalau Ghast nangis, itu wajar. Dia ditembakin fireball mulu.",
+            "Cari sesuatu? Coba cek chest, siapa tau isinya jodoh lu.",
+            "Kenapa pohon suka berdiri? Soalnya nggak ada yang bisa ngajak dia duduk."
+    };
+
+    private static String pickJoke() {
+        String j = pick(JOKES);
+        while (j.equals(lastJoke) && JOKES.length > 1) j = pick(JOKES);
+        lastJoke = j;
+        return j;
+    }
+
+    /** AI nyapa duluan tiap 3 sampai 8 menit, tapi nggak pas lagi di chat, ada mob bahaya, atau lagi ngebut. */
+    private static void maybeChatty(MinecraftClient mc, RsConfig cfg) {
+        if (!cfg.on("companionChatty")) return;
+        long now = System.currentTimeMillis();
+        if (nextChatty == 0) { nextChatty = now + 120000; return; }
+        if (now < nextChatty) return;
+        nextChatty = now + 180000 + RND.nextInt(300000);
+        if (mc.currentScreen != null || mc.player == null || dangerName != null || CullBudget.fast()) return;
+        String msg = proactive(mc);
+        String[] parts = msg.split("\n");
+        for (int i = 0; i < parts.length; i++) addChat(i == 0 ? "AI: " + parts[i] : "    " + parts[i]);
+        say(msg);
+    }
+
+    private static String proactive(MinecraftClient mc) {
+        String core;
+        switch (RND.nextInt(6)) {
+            case 0 -> core = pick(BUILD_TIPS);
+            case 1 -> core = pick(DECOR_TIPS);
+            case 2 -> core = pick(CHALLENGES);
+            case 3 -> core = pick(FACTS);
+            case 4 -> core = biomeTip(mc);
+            default -> core = pick(CHECKINS);
+        }
+        return core + "\n" + pickJoke();
     }
 
     private Companion() {}

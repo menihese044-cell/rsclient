@@ -11,10 +11,9 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Chat Mode Companion (offline). Ketik, lalu Enter. Jawaban pakai aturan lokal, nggak butuh internet. */
+/** Chat Mode Companion (offline). Ketik, lalu Enter. Riwayatnya disimpan dan dimuat lagi pas dibuka. */
 public class CompanionChatScreen extends Screen {
     private final Screen parent;
-    private final List<String> log = new ArrayList<>();
     private TextFieldWidget input;
     private int px, py, pw, ph;
     private boolean wasEnter;
@@ -35,7 +34,9 @@ public class CompanionChatScreen extends Screen {
         input.setPlaceholder(Text.literal("Tanya sesuatu..."));
         addSelectableChild(input);
         setInitialFocus(input);
-        if (log.isEmpty()) log.add("AI: Halo, gua Companion. Ketik help buat lihat apa yang bisa gua jawab.");
+        if (Companion.chatLog().isEmpty()) {
+            Companion.addChat("AI: Halo, gua Companion. Ketik help buat lihat apa yang bisa gua jawab.");
+        }
     }
 
     // tanpa @Override: kalau signature beda di versi lain, tetap aman
@@ -50,12 +51,13 @@ public class CompanionChatScreen extends Screen {
     private void send() {
         String t = input.getText().trim();
         if (t.isEmpty()) return;
-        log.add("Lu: " + t);
+        Companion.addChat("Lu: " + t);
         String ans = Companion.answer(t);
         String[] parts = ans.split("\n");
-        for (int i = 0; i < parts.length; i++) log.add(i == 0 ? "AI: " + parts[i] : "    " + parts[i]);
+        for (int i = 0; i < parts.length; i++) {
+            Companion.addChat(i == 0 ? "AI: " + parts[i] : "    " + parts[i]);
+        }
         Companion.say(ans);
-        while (log.size() > 40) log.remove(0);
         input.setText("");
     }
 
@@ -74,12 +76,17 @@ public class CompanionChatScreen extends Screen {
         Gfx.rrect(ctx, px, py, pw, ph, 7, Gfx.argb(0xD0, 0x0C0C14));
         ctx.fill(px + 14, py, px + pw - 14, py + 1, accent);
         ctx.drawText(tr, "COMPANION", px + 12, py + 10, 0xFFFFFFFF, true);
-        String status = "Listening";
-        ctx.drawText(tr, status, px + pw - 12 - tr.getWidth(status), py + 10, accent, false);
 
+        // avatar robot di pojok kanan atas panel
+        int av = 40;
+        Companion.drawAvatarAt(ctx, px + pw - av - 10, py + 6, av, true, Voice.isSpeaking());
+        String status = "Listening";
+        ctx.drawText(tr, status, px + pw - av - 16 - tr.getWidth(status), py + 14, accent, false);
+
+        // riwayat chat tersimpan
         int top = py + 28, bottom = py + ph - 38, maxW = pw - 28;
         List<String> lines = new ArrayList<>();
-        for (String l : log) lines.addAll(Gfx.wrap(tr, l, maxW));
+        for (String l : Companion.chatLog()) lines.addAll(Gfx.wrap(tr, l, maxW));
         int shown = Math.max(1, (bottom - top) / 11);
         int from = Math.max(0, lines.size() - shown);
         for (int i = from; i < lines.size(); i++) {
