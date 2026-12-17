@@ -104,7 +104,9 @@ public final class SystemInfo {
         int mf = mc.options.getMaxFps().getValue();
         o.add(new Line(0, "Max FPS: " + (mf >= 260 ? "tanpa batas" : String.valueOf(mf)) + " | Profil RS: "
                 + PerfStats.PROFILES[(int) Math.max(0, Math.min(3, RsConfig.get().val("perfProfile")))]));
-        o.add(new Line(0, "Cek juga: Options > Video Settings > VSync (nyala = FPS dikunci ke refresh rate layar)."));
+        boolean vsync = mc.options.getEnableVsync().getValue();
+        o.add(new Line(vsync ? 2 : 1, "VSync: " + (vsync ? "NYALA" : "mati")));
+        if (vsync) o.add(new Line(2, "  VSync nyala = FPS dikunci ke refresh rate layar (misal 60 atau 144). Matikan di Options > Video Settings kalau mau FPS bebas."));
         o.add(new Line(0, "Laptop: colok charger dan set Power mode ke Best performance."));
         return o;
     }

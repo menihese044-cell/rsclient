@@ -152,7 +152,7 @@ public final class Features {
         o.getBiomeBlendRadius().setValue((int) v[3]);
         o.getMipmapLevels().setValue((int) v[4]);
         setEnum(o.getCloudRenderMode(), (int) v[5]);
-        setEnum(o.getGraphicsMode(), (int) v[6]);
+        setEnum(o.getPreset(), (int) v[6]);
         o.getEntityShadows().setValue(v[7] > 0);
         RsConfig c = RsConfig.get();
         c.setVal("cleanVisual", v[8]);
