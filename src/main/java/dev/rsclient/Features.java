@@ -32,6 +32,7 @@ public final class Features {
         profileTick(mc, cfg);
         visualSwaps(mc, cfg);
         EntityCulling.tick();
+        CullBudget.newTick(Adaptive.level);
         BlockEntityCulling.tick();
         Adaptive.tick(mc, cfg);
         ParticleFilter.newTick();
@@ -162,7 +163,6 @@ public final class Features {
         c.set("decorCull", v[12] > 0);
         c.setVal("decorDist", v[13]);
         c.setVal("menuFps", v[14]);
-        setEnum(o.getChunkBuilderMode(), (int) v[15]);
         c.set("noClouds", v[16] > 0);
         c.set("noShadows", v[17] > 0);
         c.set("occCull", v[18] > 0);

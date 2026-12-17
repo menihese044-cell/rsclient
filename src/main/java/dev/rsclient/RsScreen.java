@@ -12,10 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * GUI F9 desain baru: panel kaca transparan, tab di kiri, toggle switch + slider halus.
- * Semua digambar manual dan klik dibaca lewat GLFW polling (stabil di berbagai versi MC).
- */
+/** GUI F9: panel kaca transparan, tab kiri, toggle switch, slider halus. Klik dibaca lewat GLFW polling. */
 public class RsScreen extends Screen {
     private static final String[] CATS = {"Combat", "Visuals", "HUD", "Performance", "Settings"};
     private static final int ROW_H = 22, PITCH = 24, SIDEBAR = 96;
@@ -43,8 +40,17 @@ public class RsScreen extends Screen {
     private Runnable pending;
     private boolean wasDown, first = true;
     private int px, py, pw, ph, rv, scroll, cx, cy, cw;
+    private String toast = "";
+    private long toastUntil;
 
     public RsScreen() { super(Text.literal("RS Client")); }
+
+    private static long win() { return MinecraftClient.getInstance().getWindow().getHandle(); }
+
+    private void showToast(String s) {
+        toast = s;
+        toastUntil = System.currentTimeMillis() + 2500;
+    }
 
     @Override
     protected void init() {
@@ -76,27 +82,50 @@ public class RsScreen extends Screen {
     private void buildRows() {
         for (String c : CATS) {
             if (c.equals("HUD")) {
-                rows.add(action("Edit HUD Layout (drag & drop)", c,
-                        () -> pending = () -> MinecraftClient.getInstance().setScreen(new HudEditorScreen(this))));
+                rows.add(action("Edit HUD Layout (drag & drop)", c, () -> {
+                    pending = () -> MinecraftClient.getInstance().setScreen(new HudEditorScreen(this));
+                }));
                 rows.add(action("Reset HUD positions", c, HudLayout::resetPositions));
             }
             if (c.equals("Performance")) {
-                rows.add(action("System Doctor (cek GPU / RAM + saran)", c,
-                        () -> pending = () -> MinecraftClient.getInstance().setScreen(new SystemDoctorScreen(this))));
-                rows.add(action("Run 30s Benchmark (hasil ke file)", c, () -> pending = () -> {
-                    MinecraftClient m = MinecraftClient.getInstance();
-                    m.setScreen(null);
-                    PerfStats.startBenchmark(m, 30);
+                rows.add(action("System Doctor (cek GPU / RAM + saran)", c, () -> {
+                    pending = () -> MinecraftClient.getInstance().setScreen(new SystemDoctorScreen(this));
+                }));
+                rows.add(action("Run 30s Benchmark (hasil ke file)", c, () -> {
+                    pending = () -> {
+                        MinecraftClient m = MinecraftClient.getInstance();
+                        m.setScreen(null);
+                        PerfStats.startBenchmark(m, 30);
+                    };
                 }));
                 rows.add(action("Apply Low-End Preset (view/sim distance)", c,
                         () -> Features.lowEndPreset(MinecraftClient.getInstance())));
-                for (Modules.Slider s : Modules.SLIDERS) {
-                    if (s.category().equals(c)) rows.add(new Row(Kind.SLIDER, s.id(), s.name(), c, s, null));
+            }
+            if (c.equals("Settings")) {
+                for (int i = 0; i < GameProfiles.NAMES.length; i++) {
+                    final int idx = i;
+                    rows.add(action("Profil game: " + GameProfiles.NAMES[i], c, () -> {
+                        GameProfiles.apply(idx);
+                        showToast(GameProfiles.NAMES[idx] + " aktif");
+                    }));
                 }
-                for (Modules.Toggle t : Modules.TOGGLES) {
-                    if (t.category().equals(c)) rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), c, null, null));
-                }
-                continue;
+                rows.add(action("Buka Color Picker (visual + HEX)", c, () -> {
+                    pending = () -> MinecraftClient.getInstance().setScreen(new ColorPickerScreen(this));
+                }));
+                rows.add(action("Export config (salin + file)", c, () -> {
+                    String path = RsConfig.exportFile();
+                    GLFW.glfwSetClipboardString(win(), RsConfig.toJson());
+                    showToast(path == null ? "Export gagal" : "Export OK");
+                }));
+                rows.add(action("Import config dari clipboard", c, () -> {
+                    String clip = GLFW.glfwGetClipboardString(win());
+                    String err = clip == null ? "Clipboard kosong" : RsConfig.importJson(clip);
+                    showToast(err == null ? "Import OK" : err);
+                }));
+                rows.add(action("Import config dari file (import.json)", c, () -> {
+                    String err = RsConfig.importFile();
+                    showToast(err == null ? "Import OK" : err);
+                }));
             }
             for (Modules.Toggle t : Modules.TOGGLES) {
                 if (t.category().equals(c)) rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), c, null, null));
@@ -120,7 +149,7 @@ public class RsScreen extends Screen {
     private int trackX() { return cx + (int) (cw * 0.42); }
     private int trackW() { return cw - (int) (cw * 0.42) - 82; }
 
-    // Tanpa @Override di 3 method ini: kalau signature beda, game tetap jalan (fallback bawaan).
+    // Tanpa @Override di method ini: kalau signature beda di versi lain, game tetap jalan.
     public boolean mouseScrolled(double mx, double my, double hAmount, double vAmount) {
         scroll -= (int) Math.signum(vAmount);
         return true;
@@ -139,12 +168,8 @@ public class RsScreen extends Screen {
         if (pending != null) { Runnable r = pending; pending = null; r.run(); return; }
         super.render(ctx, mx, my, delta);
         HudStyle.refresh();
-        RsConfig cfg = RsConfig.get();
-        TextRenderer tr = textRenderer;
-        int accent = HudStyle.accent;
 
-        boolean down = GLFW.glfwGetMouseButton(MinecraftClient.getInstance().getWindow().getHandle(),
-                GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = GLFW.glfwGetMouseButton(win(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         if (first) { wasDown = down; first = false; }
         computeVisible();
         if (down && !wasDown) press(mx, my);
@@ -154,6 +179,11 @@ public class RsScreen extends Screen {
             dragging = null;
         }
         wasDown = down;
+
+        // ambil config SETELAH klik diproses (import bisa ngganti objeknya)
+        RsConfig cfg = RsConfig.get();
+        TextRenderer tr = textRenderer;
+        int accent = HudStyle.accent;
 
         // ---------- panel kaca ----------
         Gfx.rrect(ctx, px, py, pw, ph, 7, Gfx.argb((int) (cfg.val("guiOpacity") * 2.55), 0x0C0C14));
@@ -168,7 +198,7 @@ public class RsScreen extends Screen {
         Gfx.rrect(ctx, px + 12, py + 11, 20, 13, 3, accent);
         ctx.drawText(tr, "RS", px + 16, py + 14, 0xFF000000, false);
         ctx.drawText(tr, "CLIENT", px + 38, py + 14, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "v0.3.7", px + 14, py + ph - 16, 0xFF777777, false);
+        ctx.drawText(tr, "v0.3.8", px + 14, py + ph - 16, 0xFF777777, false);
 
         // search
         Gfx.rrect(ctx, cx, py + 8, cw, 18, 5, Gfx.argb(0x28, 0xFFFFFF));
@@ -239,6 +269,9 @@ public class RsScreen extends Screen {
         // ---------- footer ----------
         int fy = py + ph - 26, bw = 66;
         int closeX = cx + cw - bw, resetX = closeX - bw - 6, saveX = resetX - bw - 6;
+        if (System.currentTimeMillis() < toastUntil) {
+            ctx.drawText(tr, Gfx.fit(tr, toast, saveX - (cx + 4) - 8), cx + 4, fy + 5, 0xFFFFFFFF, true);
+        }
         footer(ctx, tr, saveX, fy, bw, "Save", Gfx.in(mx, my, saveX, fy, bw, 18), true);
         footer(ctx, tr, resetX, fy, bw, "Reset All", Gfx.in(mx, my, resetX, fy, bw, 18), false);
         footer(ctx, tr, closeX, fy, bw, "Close", Gfx.in(mx, my, closeX, fy, bw, 18), false);
@@ -272,8 +305,8 @@ public class RsScreen extends Screen {
         }
         int fy = py + ph - 26, bw = 66;
         int closeX = cx + cw - bw, resetX = closeX - bw - 6, saveX = resetX - bw - 6;
-        if (Gfx.in(mx, my, saveX, fy, bw, 18)) { RsConfig.save(); return; }
-        if (Gfx.in(mx, my, resetX, fy, bw, 18)) { RsConfig.reset(); return; }
+        if (Gfx.in(mx, my, saveX, fy, bw, 18)) { RsConfig.save(); showToast("Tersimpan"); return; }
+        if (Gfx.in(mx, my, resetX, fy, bw, 18)) { RsConfig.reset(); showToast("Di-reset"); return; }
         if (Gfx.in(mx, my, closeX, fy, bw, 18)) {
             pending = () -> MinecraftClient.getInstance().setScreen(null);
             return;

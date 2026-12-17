@@ -72,6 +72,7 @@ public final class BlockEntityCulling {
         int[] st = CACHE.get(key);
         if (st == null) { st = new int[]{-100, 0}; CACHE.put(key, st); }
         if (now - st[0] >= 3) {
+            if (!CullBudget.take(6)) return now - st[0] <= 9 && st[1] >= 2;
             st[0] = now;
             double x = p.getX(), y = p.getY(), z = p.getZ();
             boolean b = EntityCulling.blocked(w, cx, cy, cz, x + 0.5, y + 0.5, z + 0.5)

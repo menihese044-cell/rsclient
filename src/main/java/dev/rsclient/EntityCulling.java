@@ -113,6 +113,7 @@ public final class EntityCulling {
         int[] st = OCC.get(e.getId());
         if (st == null) { st = new int[]{-100, 0}; OCC.put(e.getId(), st); }
         if (now - st[0] >= 2) {
+            if (!CullBudget.take(7)) return now - st[0] <= 6 && st[1] >= 2; // anggaran habis: pakai hasil lama yang masih baru
             st[0] = now;
             ClientWorld w = MinecraftClient.getInstance().world;
             if (w == null) return false;
@@ -144,7 +145,7 @@ public final class EntityCulling {
         double tmy = dy != 0 ? (dy > 0 ? y + 1 - ay : ay - y) * tdy : 1e30;
         double tmz = dz != 0 ? (dz > 0 ? z + 1 - az : az - z) * tdz : 1e30;
         int guard = 0;
-        while ((x != ex || y != ey || z != ez) && guard++ < 200) {
+        while ((x != ex || y != ey || z != ez) && guard++ < 64) {
             if (tmx < tmy) {
                 if (tmx < tmz) { x += sx; tmx += tdx; } else { z += sz; tmz += tdz; }
             } else {

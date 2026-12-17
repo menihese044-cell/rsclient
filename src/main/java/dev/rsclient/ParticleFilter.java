@@ -10,18 +10,26 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Clean Visual: nyaring partikel per kategori. Kategori tiap jenis partikel di-cache (cuma dihitung sekali),
- * dan daftar yang disembunyiin di-refresh dari tick, bukan tiap partikel -> murah.
- * Indikator PvP (Damage + Critical Hit) TIDAK ikut disembunyiin di preset Balanced/Low.
+ * Clean Visual: nyaring partikel per jenis (18 kategori). Kategori di-cache per tipe partikel.
+ * Crit & damage nggak pernah dibuang di preset Balanced/Low. Particle Budget membatasi partikel baru per tick.
  */
 public final class ParticleFilter {
-    private static final int NONE = -1, EXPLOSION = 0, SMOKE = 1, FIRE = 2, POTION = 3, DAMAGE = 4,
-            BLOCK = 5, WATER = 6, WEATHER = 7, ENCHANT = 8, CRIT = 9, COUNT = 10;
+    public static final int NONE = -1, EXPLOSION = 0, SMOKE = 1, FIRE = 2, POTION = 3, DAMAGE = 4,
+            BLOCK = 5, WATER = 6, WEATHER = 7, ENCHANT = 8, CRIT = 9,
+            TOTEM = 10, END_ROD = 11, HEART = 12, NOTE = 13, SWEEP = 14, FIREWORK = 15, SOUL = 16, SNOW = 17,
+            COUNT = 18;
+
+    /** Nama toggle per kategori (Custom mode). Urutannya sama dengan konstanta di atas. */
+    public static final String[] HIDE_IDS = {
+            "hideExplosion", "hideSmoke", "hideFire", "hidePotion", "hideDamage",
+            "hideBlock", "hideWater", "hideWeather", "hideEnchant", "hideCrit",
+            "hideTotem", "hideEndRod", "hideHeart", "hideNote", "hideSweep",
+            "hideFirework", "hideSoul", "hideSnow"};
 
     private static final Map<ParticleType<?>, Integer> CACHE = new ConcurrentHashMap<>();
     private static volatile boolean[] hidden = new boolean[COUNT];
     private static volatile boolean any = false;
-    private static volatile int budget = 0; // 0 = nonaktif
+    private static volatile int budget = 0;
     private static int spawned = 0;
 
     /** Dipanggil dari tick (tiap ~10 tick) buat baca config terbaru. */
@@ -34,36 +42,26 @@ public final class ParticleFilter {
         switch (mode) {
             case 1 -> { h[SMOKE] = true; h[FIRE] = true; h[BLOCK] = true; h[WATER] = true; h[WEATHER] = true; }
             case 2 -> { Arrays.fill(h, true); h[DAMAGE] = false; h[CRIT] = false; }
-            case 3 -> {
-                h[EXPLOSION] = c.on("hideExplosion");
-                h[SMOKE] = c.on("hideSmoke");
-                h[FIRE] = c.on("hideFire");
-                h[POTION] = c.on("hidePotion");
-                h[DAMAGE] = c.on("hideDamage");
-                h[BLOCK] = c.on("hideBlock");
-                h[WATER] = c.on("hideWater");
-                h[WEATHER] = c.on("hideWeather");
-                h[ENCHANT] = c.on("hideEnchant");
-                h[CRIT] = c.on("hideCrit");
-            }
+            case 3 -> { for (int i = 0; i < COUNT; i++) h[i] = c.on(HIDE_IDS[i]); }
             default -> { }
         }
         boolean a = false;
         for (boolean b : h) a |= b;
         hidden = h;
         any = a;
-        int b = (int) c.val("particleBudget");
-        if (lv > 0) { int cap = lv == 1 ? 250 : (lv == 2 ? 120 : 60); b = b <= 0 ? cap : Math.min(b, cap); }
-        budget = b;
+
+        int bud = (int) c.val("particleBudget");
+        if (lv > 0) {
+            int cap = lv == 1 ? 250 : (lv == 2 ? 120 : 60);
+            bud = bud <= 0 ? cap : Math.min(bud, cap);
+        }
+        budget = bud;
     }
 
     /** Reset hitungan partikel per tick (dipanggil dari tick). */
     public static void newTick() { spawned = 0; }
 
-    /**
-     * Dipanggil dari mixin tiap partikel mau dibuat. true = boleh muncul.
-     * Particle Budget: batas jumlah partikel baru per tick. Indikator PvP (crit/damage) SELALU lolos.
-     */
+    /** Dipanggil dari mixin tiap partikel mau dibuat. true = boleh muncul. */
     public static boolean allow(ParticleEffect effect) {
         int bud = budget;
         if (!any && bud <= 0) return true;
@@ -91,6 +89,14 @@ public final class ParticleFilter {
             case "rain" -> WEATHER;
             case "enchant" -> ENCHANT;
             case "crit", "enchanted_hit" -> CRIT;
+            case "totem_of_undying" -> TOTEM;
+            case "end_rod" -> END_ROD;
+            case "heart" -> HEART;
+            case "note" -> NOTE;
+            case "sweep_attack" -> SWEEP;
+            case "firework" -> FIREWORK;
+            case "soul" -> SOUL;
+            case "snowflake" -> SNOW;
             default -> NONE;
         };
     }
