@@ -294,7 +294,7 @@ public final class Companion {
         HudStyle.refresh();
         TextRenderer tr = mc.textRenderer;
         int sw = ctx.getScaledWindowWidth();
-        int sh = ctx.getScaledHeight();
+        int sh = ctx.getScaledWindowHeight();
 
         if (cfg.on("companionDanger") && dangerName != null && dangerDist <= 16) {
             String msg = "! " + dangerName + " " + (int) dangerDist + " blok";
