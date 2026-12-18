@@ -69,7 +69,8 @@ public final class Modules {
             // Settings
             new Toggle("dynamicFps", "Dynamic FPS", "Settings", true),
             new Toggle("mainMenu", "Custom Main Menu (restart game)", "Settings", true),
-            new Toggle("menuVideo", "Menu Video Background", "Settings", true)
+            new Toggle("menuVideo", "Menu Video Background", "Settings", true),
+            new Toggle("menuSkinPanel", "Panel karakter di main menu", "Settings", true)
     );
 
     public static final List<Slider> SLIDERS = List.of(
@@ -131,6 +132,7 @@ public final class Modules {
             new Slider("accentB", "Custom Blue", "Settings", 0, 255, 255, true, null),
             new Slider("menuDim", "Menu Video Dim %", "Settings", 0, 80, 25, true, null),
             new Slider("guiOpacity", "GUI Opacity %", "Settings", 20, 95, 62, true, null),
+            new Slider("menuSkin", "Skin di main menu (0 = default)", "Settings", 0, 20, 0, true, null),
             new Slider("dynamicFpsLimit", "Background FPS", "Settings", 10, 60, 15, true, null)
     );
 

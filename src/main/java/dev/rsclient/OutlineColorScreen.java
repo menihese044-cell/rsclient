@@ -7,23 +7,26 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
-/** Color wheel buat warna garis Block Outline (target 0) atau warna fill (target 1). Live preview. */
+/**
+ * Color picker buat warna garis Block Outline (target 0) atau warna fill (target 1).
+ * Cincin luar = hue, kotak di tengah = saturasi (kiri ke kanan) dan kecerahan (atas ke bawah). Live preview.
+ */
 public class OutlineColorScreen extends Screen {
-    private static final int R = 84, RINGS = 10, SEG = 72;
-    private static final int BAR_W = 14, BAR_H = 168;
+    private static final int R_OUT = 84, R_IN = 66, RING_STEPS = 4, SEG = 120;
+    private static final int SQ = 92, GRID = 23, CELL = SQ / GRID;
     private final Screen parent;
     private final int target;
     private final int pw = 330, ph = 250;
     private float hue, sat, val;
-    private int px, py, cx, cy, bx, by;
-    private int mode;
+    private int px, py, cx, cy, sqX, sqY;
+    private int mode;               // 0 diam, 1 geser cincin hue, 2 geser kotak, -1 klik tombol
     private boolean wasDown, first = true;
     private Runnable pending;
     private String toast = "";
     private long toastUntil;
 
     public OutlineColorScreen(Screen parent, int target) {
-        super(Text.literal("Color Wheel"));
+        super(Text.literal("Color Picker"));
         this.parent = parent;
         this.target = target;
     }
@@ -34,8 +37,8 @@ public class OutlineColorScreen extends Screen {
         py = Math.max(4, (height - ph) / 2);
         cx = px + 112;
         cy = py + 126;
-        bx = px + 214;
-        by = py + 40;
+        sqX = cx - SQ / 2;
+        sqY = cy - SQ / 2;
         RsConfig cfg = RsConfig.get();
         float[] hsv = Hex.rgbToHsv(target == 0 ? BlockOutline.outlineRgb(cfg) : BlockOutline.fillRgb(cfg));
         hue = hsv[0];
@@ -69,8 +72,9 @@ public class OutlineColorScreen extends Screen {
         if (down && !wasDown) {
             mode = 0;
             double ddx = mx - cx, ddy = my - cy;
-            if (ddx * ddx + ddy * ddy <= (R + 4) * (R + 4)) mode = 1;
-            else if (Gfx.in(mx, my, bx - 3, by, BAR_W + 6, BAR_H)) mode = 2;
+            double dd = Math.sqrt(ddx * ddx + ddy * ddy);
+            if (dd >= R_IN - 2 && dd <= R_OUT + 4) mode = 1;
+            else if (Gfx.in(mx, my, sqX, sqY, SQ, SQ)) mode = 2;
             else if (Gfx.in(mx, my, px + 240, py + 160, 76, 18)) { copyHex(win); mode = -1; }
             else if (Gfx.in(mx, my, px + 240, py + 184, 76, 18)) { pasteHex(win); mode = -1; }
             else if (Gfx.in(mx, my, px + 240, py + 208, 76, 18)) {
@@ -84,9 +88,9 @@ public class OutlineColorScreen extends Screen {
                 double ang = Math.toDegrees(Math.atan2(-dy, dx));
                 if (ang < 0) ang += 360;
                 hue = (float) ang;
-                sat = (float) Math.min(1.0, Math.sqrt(dx * dx + dy * dy) / R);
             } else {
-                val = 1f - clamp01((my - by) / (float) BAR_H);
+                sat = clamp01((mx - sqX) / (float) SQ);
+                val = 1f - clamp01((my - sqY) / (float) SQ);
             }
             applyLive();
         }
@@ -96,35 +100,43 @@ public class OutlineColorScreen extends Screen {
         int rgb = Hex.hsvToRgb(hue, sat, val);
         Gfx.rrect(ctx, px, py, pw, ph, 7, Gfx.argb(0xD0, 0x0C0C14));
         ctx.fill(px + 14, py, px + pw - 14, py + 1, accent);
-        ctx.drawText(tr, "COLOR WHEEL", px + 12, py + 10, 0xFFFFFFFF, true);
+        ctx.drawText(tr, "COLOR PICKER", px + 12, py + 10, 0xFFFFFFFF, true);
 
-        // roda warna: sudut = warna (hue), jarak dari tengah = saturasi
-        for (int k = 0; k < RINGS; k++) {
-            double rr = (k + 0.5) / RINGS * R;
-            float s = (float) (rr / R);
+        // cincin hue di luar
+        for (int k = 0; k < RING_STEPS; k++) {
+            double rr = R_IN + (k + 0.5) * (R_OUT - R_IN) / RING_STEPS;
             for (int a = 0; a < SEG; a++) {
                 double ang = Math.toRadians(a * 360.0 / SEG);
                 int x = cx + (int) Math.round(Math.cos(ang) * rr);
                 int y = cy - (int) Math.round(Math.sin(ang) * rr);
-                ctx.fill(x - 4, y - 4, x + 4, y + 4, 0xFF000000 | Hex.hsvToRgb((float) (a * 360.0 / SEG), s, val));
+                ctx.fill(x - 3, y - 3, x + 3, y + 3, 0xFF000000 | Hex.hsvToRgb((float) (a * 360.0 / SEG), 1f, 1f));
             }
         }
-        // penanda posisi warna sekarang
-        double mrad = Math.toRadians(hue);
-        int mx2 = cx + (int) Math.round(Math.cos(mrad) * sat * R);
-        int my2 = cy - (int) Math.round(Math.sin(mrad) * sat * R);
-        ctx.fill(mx2 - 5, my2 - 5, mx2 + 6, my2 + 6, 0xFFFFFFFF);
-        ctx.fill(mx2 - 3, my2 - 3, mx2 + 4, my2 + 4, 0xFF000000 | rgb);
 
-        // bar kecerahan
-        int steps = 24;
-        for (int i = 0; i < steps; i++) {
-            int y1 = by + i * BAR_H / steps, y2 = by + (i + 1) * BAR_H / steps;
-            float v = 1f - (i + 0.5f) / steps;
-            ctx.fill(bx, y1, bx + BAR_W, y2, 0xFF000000 | Hex.hsvToRgb(hue, sat, v));
+        // kotak saturasi (kiri ke kanan) dan kecerahan (atas ke bawah) di tengah
+        for (int i = 0; i < GRID; i++) {
+            float s = (i + 0.5f) / GRID;
+            for (int j = 0; j < GRID; j++) {
+                float v = 1f - (j + 0.5f) / GRID;
+                ctx.fill(sqX + i * CELL, sqY + j * CELL, sqX + (i + 1) * CELL, sqY + (j + 1) * CELL,
+                        0xFF000000 | Hex.hsvToRgb(hue, s, v));
+            }
         }
-        int vy = by + Math.round((1f - val) * BAR_H);
-        ctx.fill(bx - 3, vy - 1, bx + BAR_W + 3, vy + 2, 0xFFFFFFFF);
+        int edge = 0x66FFFFFF;
+        ctx.fill(sqX - 1, sqY - 1, sqX + SQ + 1, sqY, edge);
+        ctx.fill(sqX - 1, sqY + SQ, sqX + SQ + 1, sqY + SQ + 1, edge);
+        ctx.fill(sqX - 1, sqY, sqX, sqY + SQ, edge);
+        ctx.fill(sqX + SQ, sqY, sqX + SQ + 1, sqY + SQ, edge);
+
+        // penanda hue di cincin dan penanda saturasi-kecerahan di kotak
+        double hr = Math.toRadians(hue), rm = (R_IN + R_OUT) / 2.0;
+        int hx = cx + (int) Math.round(Math.cos(hr) * rm);
+        int hy = cy - (int) Math.round(Math.sin(hr) * rm);
+        ctx.fill(hx - 5, hy - 5, hx + 6, hy + 6, 0xFFFFFFFF);
+        ctx.fill(hx - 3, hy - 3, hx + 4, hy + 4, 0xFF000000 | Hex.hsvToRgb(hue, 1f, 1f));
+        int svx = sqX + Math.round(sat * SQ), svy = sqY + Math.round((1f - val) * SQ);
+        ctx.fill(svx - 5, svy - 5, svx + 6, svy + 6, 0xFFFFFFFF);
+        ctx.fill(svx - 3, svy - 3, svx + 4, svy + 4, 0xFF000000 | rgb);
 
         // preview + angka + tombol
         ctx.drawText(tr, target == 0 ? "Target: garis" : "Target: fill", px + 240, py + 26, accent, false);
@@ -141,7 +153,7 @@ public class OutlineColorScreen extends Screen {
         }
     }
 
-    /** Warna langsung masuk ke setelan (live preview). Warna garis pakai custom RGB, fill juga. */
+    /** Warna langsung masuk ke setelan (live preview). */
     private void applyLive() {
         int rgb = Hex.hsvToRgb(hue, sat, val);
         RsConfig c = RsConfig.get();
