@@ -203,6 +203,16 @@ public final class Features {
     }
 
     /** Tombol di GUI: setelan ringan buat PC kentang. */
+    /** Mode ringan: matiin fitur tambahan RS yang makan CPU atau render. Buat ngecek mana yang bikin lag. */
+    public static void lightMode() {
+        RsConfig c = RsConfig.get();
+        for (String id : new String[]{"occCull", "beOcc", "beCull", "entLimiter", "adaptive", "menuFpsCap",
+                "dropCull", "decorCull", "blockOutlineFill", "blockOutlineGlow", "menuVideo", "perfStats"}) {
+            c.set(id, false);
+        }
+        RsConfig.save();
+    }
+
     public static void lowEndPreset(MinecraftClient mc) {
         mc.options.getViewDistance().setValue(8);
         mc.options.getSimulationDistance().setValue(6);

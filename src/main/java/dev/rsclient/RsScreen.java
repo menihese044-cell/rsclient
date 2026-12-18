@@ -81,6 +81,14 @@ public class RsScreen extends Screen {
 
     private void buildRows() {
         for (String c : CATS) {
+            if (c.equals("Visuals")) {
+                rows.add(action("Warna garis: color wheel", c, () -> {
+                    pending = () -> MinecraftClient.getInstance().setScreen(new OutlineColorScreen(this, 0));
+                }));
+                rows.add(action("Warna fill: color wheel", c, () -> {
+                    pending = () -> MinecraftClient.getInstance().setScreen(new OutlineColorScreen(this, 1));
+                }));
+            }
             if (c.equals("HUD")) {
                 rows.add(action("Edit HUD Layout (drag & drop)", c, () -> {
                     pending = () -> MinecraftClient.getInstance().setScreen(new HudEditorScreen(this));
@@ -98,6 +106,8 @@ public class RsScreen extends Screen {
                         PerfStats.startBenchmark(m, 30);
                     };
                 }));
+                rows.add(action("Mode ringan (matiin fitur berat RS)", c,
+                        () -> Features.lightMode()));
                 rows.add(action("Apply Low-End Preset (view/sim distance)", c,
                         () -> Features.lowEndPreset(MinecraftClient.getInstance())));
             }
@@ -198,7 +208,7 @@ public class RsScreen extends Screen {
         Gfx.rrect(ctx, px + 12, py + 11, 20, 13, 3, accent);
         ctx.drawText(tr, "RS", px + 16, py + 14, 0xFF000000, false);
         ctx.drawText(tr, "CLIENT", px + 38, py + 14, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "v0.3.17", px + 14, py + ph - 16, 0xFF777777, false);
+        ctx.drawText(tr, "v0.3.18", px + 14, py + ph - 16, 0xFF777777, false);
 
         // search
         Gfx.rrect(ctx, cx, py + 8, cw, 18, 5, Gfx.argb(0x28, 0xFFFFFF));
