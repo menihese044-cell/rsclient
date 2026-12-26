@@ -14,11 +14,11 @@ import java.util.Locale;
 
 /** GUI F9: panel kaca transparan, tab kiri, toggle switch, slider halus. Klik dibaca lewat GLFW polling. */
 public class RsScreen extends Screen {
-    private static final String[] CATS = {"Visuals", "Combat", "Settings", "Performance", "HUD"};
+    private static final String[] CATS = {"Visuals", "Combat", "Survival", "HUD", "Performance", "Settings"};
     private static final int ROW_H = 22, PITCH = 24, SIDEBAR = 96;
     private static String category = "Visuals";
 
-    private enum Kind { TOGGLE, SLIDER, ACTION }
+    private enum Kind { TOGGLE, SLIDER, ACTION, HEADER }
 
     private static final class Row {
         final Kind kind;
@@ -63,7 +63,7 @@ public class RsScreen extends Screen {
         first = true;
         pw = Math.min(420, width - 16);
         rv = Math.max(4, Math.min(9, (height - 86) / PITCH));
-        ph = 70 + rv * PITCH;
+        ph = Math.max(240, 70 + rv * PITCH);
         px = (width - pw) / 2;
         py = Math.max(4, (height - ph) / 2);
         cx = px + SIDEBAR + 8;
@@ -83,16 +83,106 @@ public class RsScreen extends Screen {
         return new Row(Kind.ACTION, name, name, cat, null, r);
     }
 
-    private void buildRows() {
-        for (String c : CATS) {
-            if (c.equals("Visuals")) {
-                rows.add(action("Warna garis: color wheel", c, () -> {
-                    pending = () -> MinecraftClient.getInstance().setScreen(new OutlineColorScreen(this, 0));
-                }));
-                rows.add(action("Warna fill: color wheel", c, () -> {
-                    pending = () -> MinecraftClient.getInstance().setScreen(new OutlineColorScreen(this, 1));
-                }));
+    /** Baris yang udah dipasang, biar nggak dobel waktu daftar umum dibangun. */
+    private final java.util.Set<String> added = new java.util.HashSet<>();
+
+    private void addToggle(String id, String cat) {
+        for (Modules.Toggle t : Modules.TOGGLES) {
+            if (t.id().equals(id)) {
+                added.add(id);
+                rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), cat, null, null));
+                return;
             }
+        }
+    }
+
+    private void addSlider(String id, String cat) {
+        for (Modules.Slider s : Modules.SLIDERS) {
+            if (s.id().equals(id)) {
+                added.add(id);
+                rows.add(new Row(Kind.SLIDER, s.id(), s.name(), cat, s, null));
+                return;
+            }
+        }
+    }
+
+    private void addHeader(String text, String cat) {
+        rows.add(new Row(Kind.HEADER, text, text, cat, null, null));
+    }
+
+    /** Tab Visuals: dikelompokin biar rapi. Partikel custom dikumpulin di satu tombol. */
+    private void buildVisuals() {
+        String c = "Visuals";
+        addHeader("Clean Visual", c);
+        addSlider("cleanVisual", c);
+        addSlider("particleLevel", c);
+        addToggle("cleanParticles", c);
+        rows.add(action("Custom partikel >", c, () -> { category = "VisualsParticles"; scroll = 0; }));
+
+        addHeader("Block Outline", c);
+        addToggle("blockOutline", c);
+        addToggle("blockOutlineFill", c);
+        addToggle("blockOutlineGlow", c);
+        rows.add(action("Warna garis: color wheel", c, () -> {
+            pending = () -> MinecraftClient.getInstance().setScreen(new OutlineColorScreen(this, 0));
+        }));
+        rows.add(action("Warna fill: color wheel", c, () -> {
+            pending = () -> MinecraftClient.getInstance().setScreen(new OutlineColorScreen(this, 1));
+        }));
+        addSlider("blockOutlinePreset", c);
+        addSlider("blockOutlineThickness", c);
+        addSlider("blockOutlineAlpha", c);
+        addSlider("blockOutlineFillPreset", c);
+        addSlider("blockOutlineFillAlpha", c);
+        addHeader("Warna custom", c);
+        addSlider("blockOutlineR", c);
+        addSlider("blockOutlineG", c);
+        addSlider("blockOutlineB", c);
+        addSlider("blockOutlineFillR", c);
+        addSlider("blockOutlineFillG", c);
+        addSlider("blockOutlineFillB", c);
+
+        addHeader("Visual lain", c);
+        addToggle("fullbright", c);
+        addToggle("zoom", c);
+        addSlider("zoomFov", c);
+        addSlider("weather", c);
+        addSlider("timeMode", c);
+    }
+
+    /** Tab Survival: info dan peringatan HUD buat survival, plus profil survival. */
+    private void buildSurvival() {
+        String c = "Survival";
+        addHeader("Info di layar", c);
+        addToggle("armor", c);
+        addToggle("effects", c);
+        addToggle("coords", c);
+        addToggle("direction", c);
+        addToggle("invhud", c);
+        addHeader("Peringatan", c);
+        addToggle("durability", c);
+        addSlider("durabilityPct", c);
+        addHeader("Profil", c);
+        rows.add(action("Profil game: Survival", c, () -> {
+            int idx = java.util.Arrays.asList(GameProfiles.NAMES).indexOf("Survival");
+            if (idx >= 0) GameProfiles.apply(idx);
+            showToast("Survival aktif");
+        }));
+    }
+
+    /** Sub-menu partikel custom, dibuka dari tombol "Custom partikel >". */
+    private void buildParticles() {
+        String c = "VisualsParticles";
+        rows.add(action("< Kembali ke Visuals", c, () -> { category = "Visuals"; scroll = 0; }));
+        addHeader("Aktif kalau Clean Visual = Custom", c);
+        for (String id : ParticleFilter.HIDE_IDS) addToggle(id, c);
+    }
+
+    private void buildRows() {
+        added.clear();
+        added.addAll(java.util.Arrays.asList(ParticleFilter.HIDE_IDS));
+        for (String c : CATS) {
+            if (c.equals("Visuals")) buildVisuals();
             if (c.equals("HUD")) {
                 rows.add(action("Edit HUD Layout (drag & drop)", c, () -> {
                     pending = () -> MinecraftClient.getInstance().setScreen(new HudEditorScreen(this));
@@ -115,12 +205,14 @@ public class RsScreen extends Screen {
                 rows.add(action("Apply Low-End Preset (view/sim distance)", c,
                         () -> Features.lowEndPreset(MinecraftClient.getInstance())));
             }
+            if (c.equals("Survival")) buildSurvival();
             if (c.equals("Settings")) {
                 for (int t = 0; t < Themes.NAMES.length; t++) {
                     final int ti = t;
                     rows.add(action("Tema: " + Themes.NAMES[t], c, () -> Themes.apply(ti)));
                 }
                 for (int i = 0; i < GameProfiles.NAMES.length; i++) {
+                    if (GameProfiles.NAMES[i].equals("Survival")) continue;
                     final int idx = i;
                     rows.add(action("Profil game: " + GameProfiles.NAMES[i], c, () -> {
                         GameProfiles.apply(idx);
@@ -146,12 +238,13 @@ public class RsScreen extends Screen {
                 }));
             }
             for (Modules.Toggle t : Modules.TOGGLES) {
-                if (t.category().equals(c)) rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), c, null, null));
+                if (t.category().equals(c) && !added.contains(t.id())) { added.add(t.id()); rows.add(new Row(Kind.TOGGLE, t.id(), t.name(), c, null, null)); }
             }
             for (Modules.Slider s : Modules.SLIDERS) {
-                if (s.category().equals(c)) rows.add(new Row(Kind.SLIDER, s.id(), s.name(), c, s, null));
+                if (s.category().equals(c) && !added.contains(s.id())) { added.add(s.id()); rows.add(new Row(Kind.SLIDER, s.id(), s.name(), c, s, null)); }
             }
         }
+        buildParticles();
     }
 
     private void computeVisible() {
@@ -216,7 +309,7 @@ public class RsScreen extends Screen {
         Gfx.rrect(ctx, px + 12, py + 11, 20, 13, 3, accent);
         ctx.drawText(tr, "RS", px + 16, py + 14, 0xFF000000, false);
         ctx.drawText(tr, "CLIENT", px + 38, py + 14, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "v0.3.24", px + 14, py + ph - 16, 0xFF777777, false);
+        ctx.drawText(tr, "v0.3.28", px + 14, py + ph - 16, 0xFF777777, false);
 
         // search
         Gfx.rrect(ctx, cx, py + 8, cw, 18, 5, Gfx.argb(0x28, 0xFFFFFF));
@@ -226,7 +319,7 @@ public class RsScreen extends Screen {
         boolean searching = !search.getText().trim().isEmpty();
         for (int i = 0; i < CATS.length; i++) {
             int ty = py + 40 + i * 26;
-            boolean sel = !searching && CATS[i].equals(category);
+            boolean sel = !searching && category.startsWith(CATS[i]);
             boolean hov = Gfx.in(mx, my, px + 10, ty, SIDEBAR - 8, 22);
             if (sel) {
                 Gfx.rrect(ctx, px + 10, ty, SIDEBAR - 8, 22, 5, Gfx.argb(0x44, accent));
@@ -243,6 +336,11 @@ public class RsScreen extends Screen {
             int y = cy + i * PITCH;
             boolean hov = Gfx.in(mx, my, cx, y, cw, ROW_H);
             r.hover += ((hov ? 1f : 0f) - r.hover) * 0.3f;
+            if (r.kind == Kind.HEADER) {
+                ctx.drawText(tr, r.name, cx + 4, y + 7, accent, true);
+                ctx.fill(cx + 4, y + ROW_H - 2, cx + cw - 4, y + ROW_H - 1, 0x33FFFFFF);
+                continue;
+            }
             if (r.kind == Kind.ACTION) {
                 Gfx.rrect(ctx, cx, y, cw, ROW_H, 5, Gfx.argb((int) (0x28 + 0x30 * r.hover), accent));
                 ctx.drawText(tr, r.name, cx + 8, y + 7, 0xFFFFFFFF, false);

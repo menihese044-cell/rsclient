@@ -25,7 +25,8 @@ public final class HudLayout {
             new G("target", "Target HUD", 124, 32, 0, 0),
             new G("shield", "Side Shield", 24, 24, 0, 0.5),
             new G("perf", "Perf Stats", 100, 48, 0, 0),
-            new G("stats", "Stats lengkap", 150, 200, 0, 0)
+            new G("stats", "Stats lengkap", 150, 200, 0, 0),
+            new G("day", "Siklus hari", 120, 14, 0, 0)
     );
 
     public static G get(String id) {
@@ -45,6 +46,7 @@ public final class HudLayout {
             case "shield" -> new double[]{3, sh / 2.0 + 7};
             case "perf" -> new double[]{sw - 112, 6};
             case "stats" -> new double[]{6, sh / 2.0 - 100};
+            case "day" -> new double[]{sw / 2.0 - 60, 24};
             default -> new double[]{0, 0};
         };
     }
