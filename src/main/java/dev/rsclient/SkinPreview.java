@@ -29,6 +29,7 @@ public final class SkinPreview {
     private static NativeImageBackedTexture tex;
     private static int tw, th, loadedIdx = -99;
     private static String name = "Default", lastError = "";
+    private static boolean usingDefault = true;
 
     /** Daftar skin custom (maks 20). Foldernya dibuat otomatis kalau belum ada. */
     public static List<File> customFiles() {
@@ -55,11 +56,11 @@ public final class SkinPreview {
         return name;
     }
 
-    /** Gambar kepala + badan. cx = tengah horizontal, topY = atas kepala, k = skala (1 piksel skin = k piksel layar). */
+    /** Gambar kepala + badan. cx = tengah horizontal, topY = atas kepala, k = skala. */
     public static void draw(DrawContext ctx, int cx, int topY, int k, float lx, float ly) {
         ensure();
-        int headX = cx - 4 * k + Math.round(lx * k * 0.5f);
-        int headY = topY + Math.round(ly * k * 0.25f);
+        int headX = cx - 4 * k + Math.round(lx * 2f);
+        int headY = topY + Math.round(ly * 2f);
         int bodyX = cx - 4 * k;
         int bodyY = topY + 8 * k;
         if (tex == null) {
@@ -70,14 +71,17 @@ public final class SkinPreview {
         drawPart(ctx, headX, headY, 8, 8, 8, 8, k);                 // kepala
         if (th >= 64) drawPart(ctx, headX, headY, 40, 8, 8, 8, k);  // lapisan topi
         drawPart(ctx, bodyX, bodyY, 20, 20, 8, 12, k);              // badan depan
-        // mata ikut arah mouse
-        int ox = lx > 0.3f ? 1 : (lx < -0.3f ? -1 : 0);
-        int oy = ly > 0.3f ? 1 : (ly < -0.3f ? -1 : 0);
-        for (int ex : new int[]{2, 5}) {
-            int px = headX + (ex + ox) * k;
-            int py = headY + (4 + oy) * k;
-            ctx.fill(px, py, px + k, py + k, 0xFF1A1A24);
+        if (usingDefault) {
+            // pupil: satu piksel gelap di tiap area mata putih 2x2, geraknya ikut mouse
+            int lc = lx < 0 ? 1 : 2, rc = lx < 0 ? 5 : 6;
+            int row = ly < 0 ? 4 : 5;
+            fillPx(ctx, headX, headY, lc, row, k);
+            fillPx(ctx, headX, headY, rc, row, k);
         }
+    }
+
+    private static void fillPx(DrawContext ctx, int hx, int hy, int col, int row, int k) {
+        ctx.fill(hx + col * k, hy + row * k, hx + (col + 1) * k, hy + (row + 1) * k, 0xFF1A1A24);
     }
 
     /** Kepala saja (buat kartu profil). x,y = pojok kiri atas, k = skala. */
@@ -113,7 +117,9 @@ public final class SkinPreview {
                 name = "Default";
             }
         }
+        boolean custom = img != null;
         if (img == null) img = readDefault();
+        usingDefault = !custom;
         upload(img);
     }
 

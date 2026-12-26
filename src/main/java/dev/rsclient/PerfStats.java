@@ -26,7 +26,7 @@ public final class PerfStats {
     private static final float[] BENCH = new float[60000];
     private static int benchN;
 
-    private static float avgFpsVal, low1Val;
+    private static float avgFpsVal, low1Val, low01Val, minVal, maxVal;
 
     public static final String[] PROFILES = {"Ultra Performance", "Balanced", "Visual Quality", "Custom"};
 
@@ -49,12 +49,15 @@ public final class PerfStats {
     public static boolean ready() { return filled >= 120; }
     public static double avgFps() { return avgFpsVal; }
     public static double low1Fps() { return low1Val; }
+    public static double low01Fps() { return low01Val; }
+    public static double minFps() { return minVal; }
+    public static double maxFps() { return maxVal; }
     public static boolean benching() { return benching; }
 
     public static void tick(MinecraftClient mc) {
         if (benching && System.nanoTime() >= benchEndNs) finish(mc);
         if (++tickN % 10 != 0) return;
-        if (!RsConfig.get().on("perfStats") && !benching && !RsConfig.get().on("adaptive")) return;
+        if (!RsConfig.get().on("perfStats") && !benching && !RsConfig.get().on("adaptive") && !RsConfig.get().on("statsFull")) return;
         int n = filled;
         if (n < 20) return;
         float[] a = Arrays.copyOf(FT, n);
@@ -66,6 +69,9 @@ public final class PerfStats {
         float worst = a[n - 1];
         avgFpsVal = 1000f / avg;
         low1Val = 1000f / p99;
+        low01Val = 1000f / a[Math.min(n - 1, (int) (n * 0.999))];
+        minVal = 1000f / a[n - 1];
+        maxVal = 1000f / a[0];
         String extra = benching ? "BENCH " + Math.max(0, (benchEndNs - System.nanoTime()) / 1_000_000_000L) + "s" : "frame " + Math.round(avg * 10) / 10.0 + " ms";
         String l0 = "AVG  " + Math.round(1000f / avg) + " fps";
         String l1 = "1%   " + Math.round(1000f / p99) + " fps";

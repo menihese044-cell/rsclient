@@ -10,8 +10,8 @@ public final class Modules {
 
     public static final List<Toggle> TOGGLES = List.of(
             // Combat
-            new Toggle("targetHud", "Target HUD", "Combat", true),
-            new Toggle("hitIndicator", "Hit Indicator", "Combat", true),
+            new Toggle("targetHud", "Target HUD", "Combat", false),
+            new Toggle("hitIndicator", "Hit Indicator", "Combat", false),
             new Toggle("crosshair", "Custom Crosshair", "Combat", false),
             new Toggle("sideShield", "Side Shield", "Combat", false),
             // Visuals
@@ -41,17 +41,17 @@ public final class Modules {
             new Toggle("hideSnow", "Custom: hide Snowflake", "Visuals", false),
             // HUD
             new Toggle("fps", "FPS Display", "HUD", true),
-            new Toggle("cps", "CPS Counter", "HUD", true),
-            new Toggle("keystrokes", "Keystrokes", "HUD", true),
+            new Toggle("cps", "CPS Counter", "HUD", false),
+            new Toggle("keystrokes", "Keystrokes", "HUD", false),
             new Toggle("armor", "Armor Status", "HUD", true),
             new Toggle("durability", "Durability Warning", "HUD", true),
-            new Toggle("effects", "Potion Effects", "HUD", false),
+            new Toggle("effects", "Potion Effects", "HUD", true),
             new Toggle("hudShadow", "HUD Text Shadow", "HUD", true),
             new Toggle("hudBar", "HUD Accent Bar", "HUD", true),
             new Toggle("ping", "Ping Display", "HUD", false),
-            new Toggle("coords", "Coordinates", "HUD", false),
-            new Toggle("direction", "Direction HUD", "HUD", false),
-            new Toggle("invhud", "Inventory HUD (27 slot)", "HUD", false),
+            new Toggle("coords", "Coordinates", "HUD", true),
+            new Toggle("direction", "Direction HUD", "HUD", true),
+            new Toggle("invhud", "Inventory HUD (27 slot)", "HUD", true),
             // Performance
             new Toggle("adaptive", "Adaptive Performance (auto saat FPS anjlok)", "Performance", true),
             new Toggle("entLimiter", "Entity Limiter (batas mob sejenis digambar)", "Performance", true),
@@ -66,9 +66,10 @@ public final class Modules {
             new Toggle("decorCull", "Decor Culling (frame/stand/lukisan)", "Performance", true),
             new Toggle("menuFpsCap", "Menu FPS Cap", "Performance", false),
             new Toggle("perfStats", "Perf Stats HUD (avg / 1% low)", "Performance", false),
+            new Toggle("statsFull", "FPS: statistik lengkap", "HUD", true),
             // Settings
             new Toggle("dynamicFps", "Dynamic FPS", "Settings", true),
-            new Toggle("mainMenu", "Custom Main Menu (restart game)", "Settings", true),
+            new Toggle("mainMenu", "Custom Main Menu (restart game)", "Settings", false),
             new Toggle("menuVideo", "Menu Video Background", "Settings", true),
             new Toggle("menuSkinPanel", "Panel karakter di main menu", "Settings", true)
     );

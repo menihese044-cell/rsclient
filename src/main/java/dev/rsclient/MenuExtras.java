@@ -107,7 +107,7 @@ public final class MenuExtras {
             }
             x += iw + gap;
         }
-        String ver = "RS Client 0.3.21";
+        String ver = "RS Client 0.3.24";
         ctx.drawText(tr, ver, w - tr.getWidth(ver) - 8, 7, 0xFF9A9AB0, false);
     }
 

@@ -14,7 +14,7 @@ import java.util.Locale;
 
 /** GUI F9: panel kaca transparan, tab kiri, toggle switch, slider halus. Klik dibaca lewat GLFW polling. */
 public class RsScreen extends Screen {
-    private static final String[] CATS = {"Combat", "Visuals", "HUD", "Performance", "Settings"};
+    private static final String[] CATS = {"Visuals", "Combat", "Settings", "Performance", "HUD"};
     private static final int ROW_H = 22, PITCH = 24, SIDEBAR = 96;
     private static String category = "Visuals";
 
@@ -43,7 +43,11 @@ public class RsScreen extends Screen {
     private String toast = "";
     private long toastUntil;
 
-    public RsScreen() { super(Text.literal("RS Client")); }
+    private final Screen parent;
+
+    public RsScreen() { this(null); }
+
+    public RsScreen(Screen parent) { super(Text.literal("RS Client")); this.parent = parent; }
 
     private static long win() { return MinecraftClient.getInstance().getWindow().getHandle(); }
 
@@ -212,7 +216,7 @@ public class RsScreen extends Screen {
         Gfx.rrect(ctx, px + 12, py + 11, 20, 13, 3, accent);
         ctx.drawText(tr, "RS", px + 16, py + 14, 0xFF000000, false);
         ctx.drawText(tr, "CLIENT", px + 38, py + 14, 0xFFFFFFFF, true);
-        ctx.drawText(tr, "v0.3.21", px + 14, py + ph - 16, 0xFF777777, false);
+        ctx.drawText(tr, "v0.3.24", px + 14, py + ph - 16, 0xFF777777, false);
 
         // search
         Gfx.rrect(ctx, cx, py + 8, cw, 18, 5, Gfx.argb(0x28, 0xFFFFFF));
@@ -322,7 +326,7 @@ public class RsScreen extends Screen {
         if (Gfx.in(mx, my, saveX, fy, bw, 18)) { RsConfig.save(); showToast("Tersimpan"); return; }
         if (Gfx.in(mx, my, resetX, fy, bw, 18)) { RsConfig.reset(); showToast("Di-reset"); return; }
         if (Gfx.in(mx, my, closeX, fy, bw, 18)) {
-            pending = () -> MinecraftClient.getInstance().setScreen(null);
+            pending = () -> MinecraftClient.getInstance().setScreen(parent);
             return;
         }
         for (int i = 0; i < rv && i + scroll < vis.size(); i++) {

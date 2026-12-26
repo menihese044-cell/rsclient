@@ -45,6 +45,12 @@ public final class SystemInfo {
         return -1;
     }
 
+    /** Nama GPU pendek buat HUD (sudah terdeteksi lewat probeGpu, dipanggil dari thread render). */
+    public static String gpuName() {
+        probeGpu();
+        return gpu == null ? "?" : gpu;
+    }
+
     public static String summary() {
         probeGpu();
         long max = Runtime.getRuntime().maxMemory() / 1048576L;
