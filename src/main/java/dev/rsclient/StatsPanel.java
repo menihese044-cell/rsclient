@@ -43,7 +43,7 @@ public final class StatsPanel {
 
     private static List<String> build(MinecraftClient mc) {
         List<String> o = new ArrayList<>();
-        float avg = PerfStats.avgFps();
+        double avg = PerfStats.avgFps();
         o.add("FPS " + mc.getCurrentFps() + "  avg " + r(avg));
         o.add("1% low " + r(PerfStats.low1Fps()) + "  0.1% low " + r(PerfStats.low01Fps()));
         o.add("Min " + r(PerfStats.minFps()) + "  Max " + r(PerfStats.maxFps()));
@@ -69,7 +69,7 @@ public final class StatsPanel {
         return o;
     }
 
-    private static String r(float v) {
+    private static String r(double v) {
         return String.valueOf(Math.round(v));
     }
 
